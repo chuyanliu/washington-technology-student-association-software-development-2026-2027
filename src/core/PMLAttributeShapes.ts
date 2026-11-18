@@ -3,15 +3,14 @@ import z from "zod";
 
 export const PMLAttributeShapes = {
     Question: z.object({
-        uuid: z.string(),
-        prompt: z.string(),
+        id: z.string(),
         multiple: z.stringbool().default(false),
+        shuffle: z.stringbool().default(false),
         type: z.enum(['mcq', 'frq', 'dropdown']).default('mcq')
     }),
     Answer: z.object({
-        uuid: z.string(),
-        correct: z.stringbool().default(false),
-        value: z.string()
+        id: z.string(),
+        correct: z.stringbool().default(false)
     }),
 } as const;
 

@@ -1,3 +1,5 @@
 # TODO LIST
 - [x] Make basis for course nodes
-- [ ] Make PageRenderer extend a generic PML node (components that render their interiors as HTML until another custom PML node is reached, __**REMEMBER TO SANITIZE!!!**__)
+- [x] Make PageRenderer extend a generic PML node
+- [ ] components that render their interiors as HTML until another custom PML node is reached, __**REMEMBER TO SANITIZE!!!**__
+- [ ] fix PMLNode to sanitize ONLY when a valid vue override is not mapped
