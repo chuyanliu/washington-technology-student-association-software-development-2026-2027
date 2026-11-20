@@ -1,5 +1,5 @@
 <template>
-  <VTextarea v-model="xml"></VTextarea>
+  <!-- <VTextarea v-model="xml"></VTextarea> -->
   <CourseRenderer :xml="xml"></CourseRenderer>
 </template>
 
@@ -12,11 +12,18 @@ const xml = ref<string>(`
   <Lesson id="lesson1" name="1.1: Example Lesson">
     <Page id="page1" type="quiz" name="QUIZ #1">
       <Question id="question1" shuffle="true">
-        <Prompt>This is the <u>content of the prompt</u> <strong>Bold Text</strong></Prompt>
+        <Prompt>This is the <u>content of the prompt</u> <strong>Bold Text</strong> BANANA</Prompt>
         <Answer id="question1.a">apple</Answer>
         <Answer id="question1.b" correct="true">banana</Answer>
         <Answer id="question1.c">cherry</Answer>
         <Answer id="question1.d">dinosaur</Answer>
+      </Question>
+      <Question id="question2" shuffle="true">
+        <Prompt>whats the capital of france</Prompt>
+        <Answer id="question2.a" correct="true">oh oui oui oui it is paris</Answer>
+        <Answer id="question2.b">washington dc</Answer>
+        <Answer id="question2.c">hwfuighofdgklfg</Answer>
+        <Answer id="question2.d">hiuhojifpghugoijpreknk</Answer>
       </Question>
     </Page>
     <Page id="page2" name="Page 1 title">

@@ -1,7 +1,17 @@
 <template>
   <template v-if="course">
-    <h1>{{ course.attributes.name }}</h1>
-    <PageRenderer :page="currentPage"></PageRenderer>
+    <v-app-bar>
+      <template #prepend>
+        <v-app-bar-nav-icon></v-app-bar-nav-icon>
+      </template>
+
+      <v-app-bar-title>{{ course.attributes.name }}</v-app-bar-title>
+    </v-app-bar>
+    <PageRenderer class="pa-6 flex-1" :page="currentPage"></PageRenderer>
+
+    <v-bottom-navigation>
+      <v-pagination :length="currentPages.length"></v-pagination>
+    </v-bottom-navigation>
   </template>
 </template>
 
@@ -20,7 +30,8 @@ const pages = ref<WeakMap<CMLNode<'Lesson'>, CMLNode<'Page'>[]>>();
 const cursor: Ref<[number, number]> = ref([0, 0]);
 
 const currentLesson = computed<CMLNode<'Lesson'>>(() => lessons.value![cursor.value[0]]);
-const currentPage = computed<CMLNode<'Page'>>(() => pages.value!.get(currentLesson.value)![cursor.value[1]]);
+const currentPages = computed<CMLNode<'Page'>[]>(() => pages.value!.get(currentLesson.value)!);
+const currentPage = computed<CMLNode<'Page'>>(() => currentPages.value[cursor.value[1]]);
 
 const parser = new DOMParser();
 watch(() => props.xml, (text) => {

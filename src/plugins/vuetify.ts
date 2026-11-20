@@ -11,7 +11,7 @@ import 'vuetify/styles'
 export default createVuetify({
   theme: {
     defaultTheme: 'system',
-    utilities: false,
+    utilities: true,
   },
   display: {
     mobileBreakpoint: 'md',
@@ -24,4 +24,9 @@ export default createVuetify({
       xxl: 2138,
     },
   },
+  defaults: {
+    global: {
+      hideDetails: 'auto'
+    }
+  }
 })
