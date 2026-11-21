@@ -16,7 +16,7 @@ export function makePMLChildRenderer(pmlNode?: PMLNode<any> | RawMLNode) {
             return () => {
                 if (!pmlNode) return null;
                 return encapsulateZod(() => {
-                    return Array.from((pmlNode instanceof MLNode ? pmlNode.getRawNode() : pmlNode).childNodes).map(toIntermediate).map(render);
+                    return Array.from((pmlNode instanceof MLNode ? pmlNode.getRawNode() : pmlNode)?.childNodes ?? []).map(toIntermediate).map(render);
                 }).result;
             }
         }

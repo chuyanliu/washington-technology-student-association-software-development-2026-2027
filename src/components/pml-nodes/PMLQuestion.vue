@@ -41,7 +41,7 @@ const emit = defineEmits(['data']);
 const promptRaw = ref<RawMLNode>();
 const answers = ref<PMLNode<'Answer'>[]>([]);
 
-const currentAnswerId = ref<string | null>(null);
+const currentAnswerId = ref<string | null>(page.state.questions[props.attributes.id] ?? null);
 const correctAnswerId = computed(() => answers.value.find(e => e.attributes.correct)?.attributes?.id);
 const submitted = computed(() => page.state.questionsSubmitted);
 const correct = computed(() => currentAnswerId.value === correctAnswerId.value);
