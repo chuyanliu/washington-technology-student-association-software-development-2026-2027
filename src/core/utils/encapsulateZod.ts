@@ -1,6 +1,5 @@
 import z from 'zod';
-
-export class UGCError extends Error { };
+import { UGCError } from './parseCMLText.ts';
 
 export function encapsulateZod<T extends () => any>(callback: T): { result?: ReturnType<T>, errors: string[] } {
     const errors: string[] = [];

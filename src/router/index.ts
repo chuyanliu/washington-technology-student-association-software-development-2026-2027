@@ -5,15 +5,20 @@
  */
 
 // Composables
-import { createRouter, createWebHistory } from 'vue-router'
-import Index from '@/pages/index.vue'
+import CourseEditorPage from '@/pages/CourseEditorPage.vue'
+import CoursePlayerPage from '@/pages/CoursePlayerPage.vue'
+import { createRouter, createWebHashHistory } from 'vue-router'
 
 const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
+  history: createWebHashHistory(import.meta.env.BASE_URL),
   routes: [
     {
-      path: '/',
-      component: Index,
+      path: '/player/:courseId',
+      component: CoursePlayerPage,
+    },
+    {
+      path: '/editor/:courseId',
+      component: CourseEditorPage,
     },
   ],
 })

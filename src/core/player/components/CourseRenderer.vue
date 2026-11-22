@@ -1,5 +1,5 @@
 <template>
-  <div class="courseRenderer" v-if="courseNode">
+  <div class="courseRenderer" v-if="courseNode && currentPage && currentPageList">
     <!-- MAIN LAYOUT-->
     <div class="flex flex-col h-full">
       <!-- HEADER -->
@@ -35,17 +35,17 @@
 </template>
 
 <script setup lang="ts">
-import { CMLNode } from '@/core/CMLNode.ts';
 import { computed, ref, watch, type Ref } from 'vue';
-import PageRenderer from './PageRenderer.vue';
-import { encapsulateZod, UGCError } from '@/core/utils/encapsulateZod.ts';
-import { usePageStore } from '@/stores/page.ts';
 import { useDisplay } from 'vuetify';
+import { CMLNode } from '../../CMLNode';
+import PageRenderer from './PageRenderer.vue';
+import { parseCMLText } from '@/core/utils/parseCMLText.ts';
+import { usePlayerSessionStore } from '../stores/session.ts';
 
 const props = defineProps<{ xml: string }>();
 
 const { mobile } = useDisplay();
-const pageStore = usePageStore();
+const sessionStore = usePlayerSessionStore();
 
 const courseNode = ref<CMLNode<'Course'>>();
 const lessonNodes = ref<CMLNode<'Lesson'>[]>();
@@ -57,15 +57,15 @@ const currentLessonIndex = computed(() => cursor.value[0]);
 const currentPageIndex = computed(() => cursor.value[1]);
 
 const currentLesson = computed<CMLNode<'Lesson'>>(() => lessonNodes.value![currentLessonIndex.value]);
-const currentPageList = computed<CMLNode<'Page'>[]>(() => lessonNodeToPages.value!.get(currentLesson.value)!);
-const currentPage = computed<CMLNode<'Page'>>(() => currentPageList.value[currentPageIndex.value]);
+const currentPageList = computed<CMLNode<'Page'>[] | null>(() => lessonNodeToPages.value?.get?.(currentLesson.value) ?? null);
+const currentPage = computed<CMLNode<'Page'> | null>(() => currentPageList.value?.[currentPageIndex.value] ?? null);
 
 const currentIsFirstLesson = computed(() => currentLessonIndex.value === 0);
 const currentIsFirstPage = computed(() => currentPageIndex.value === 0);
 const currentIsLastLesson = computed(() => currentLessonIndex.value + 1 === lessonNodes.value!.length);
-const currentIsLastPage = computed(() => currentPageIndex.value + 1 === currentPageList.value.length);
+const currentIsLastPage = computed(() => currentPageIndex.value + 1 === currentPageList.value?.length);
 
-const preventContinueByQuiz = computed(() => currentPage.value.attributes.type === 'quiz' ? !pageStore.state.questionsSubmitted : false);
+const preventContinueByQuiz = computed(() => sessionStore.activeQuizzes > 0);
 
 const canMoveBackward = computed(() => !currentIsFirstPage.value || !currentIsFirstLesson.value);
 const canMoveForward = computed(() => (!currentIsLastPage.value || !currentIsLastLesson.value) && !preventContinueByQuiz.value);
@@ -87,7 +87,7 @@ function move(delta: number) {
     if (currentIsFirstPage.value) {
       if (!currentIsFirstLesson.value) {
         cursor.value[0]--;
-        cursor.value[1] = (currentPageList.value.length ?? 1) - 1;
+        cursor.value[1] = (currentPageList?.value?.length ?? 1) - 1;
       }
     } else {
       cursor.value[1] += delta;
@@ -95,33 +95,19 @@ function move(delta: number) {
   }
 }
 
-const parser = new DOMParser();
 watch(() => props.xml, (text) => {
   courseNode.value = undefined;
   lessonNodes.value = [];
   lessonNodeToPages.value = new WeakMap();
 
-  encapsulateZod(() => {
-    const doc = parser.parseFromString(text, 'text/xml');
-    if (doc.getElementsByTagName('script').length > 0) {
-      return console.warn('not allowed');
-    }
+  const parsed = parseCMLText(text);
 
-    if (doc.getElementsByName('parsererror').length > 0) throw new UGCError('XML parser error');
-    if (doc.documentElement.tagName !== 'Course') throw new UGCError('Document root must be <Course> node');
+  const parsedResult = parsed.result;
+  if (!parsedResult || parsed.errors.length) return console.error('unable to parse lesson', parsed.errors);
 
-    courseNode.value = new CMLNode('Course', doc.documentElement);
-    for (const lesson of doc.documentElement.children) {
-      const l = new CMLNode('Lesson', lesson);
-      lessonNodes.value!.push(l);
-
-      const pa: CMLNode<'Page'>[] = [];
-      lessonNodeToPages.value!.set(l, pa);
-      for (const page of lesson.children) {
-        pa.push(new CMLNode('Page', page));
-      }
-    }
-  });
+  courseNode.value = parsedResult.courseNode;
+  lessonNodes.value = parsedResult.lessonNodes;
+  lessonNodeToPages.value = parsedResult.lessonNodeToPages;
 }, { immediate: true });
 </script>
 

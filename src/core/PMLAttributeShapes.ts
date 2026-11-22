@@ -1,20 +1,20 @@
-import PMLQuestion from "@/components/pml-nodes/PMLQuestion.vue";
 import z from "zod";
+import { uuidWithZod } from "./utils/uuidWithZod.ts";
 
+/** Defines the attributes of all Page markup nodes */
 export const PMLAttributeShapes = {
+    Quiz: z.object({
+        id: uuidWithZod(),
+        shuffle: z.stringbool().default(false)
+    }),
     Question: z.object({
-        id: z.string(),
+        id: uuidWithZod(),
         multiple: z.stringbool().default(false),
         shuffle: z.stringbool().default(false),
         type: z.enum(['mcq', 'frq', 'dropdown']).default('mcq')
     }),
     Answer: z.object({
-        id: z.string(),
+        id: uuidWithZod(),
         correct: z.stringbool().default(false)
     }),
-} as const;
-
-/** Defines all custom Page markup nodes */
-export const PMLNodes = {
-    Question: PMLQuestion
 } as const;
