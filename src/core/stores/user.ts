@@ -1,26 +1,19 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
-
-type User = {
-    uuid: string;
-    username: string;
-    first?: string;
-    last?: string;
-}
-
-const demoUsers: User[] = [
-    {
-        uuid: 'e5499d60-a8f5-4e26-aea8-2f3e369a0a5b',
-        username: 'jdoe',
-        first: 'John',
-        last: 'Doe'
-    }
-]
+import { Server } from "../api/Server.ts";
 
 export const useUserStore = defineStore('user', {
     state: () => {
-        const value = ref(demoUsers[0]);
+        const user = ref<NonNullable<Awaited<ReturnType<typeof Server.getUser>>> | null>(null);
 
-        return value;
+        return {
+            user,
+            async login(uuid: string) {
+                user.value = await Server.getUser(uuid);
+            },
+            isLoggedIn() {
+                return user.value !== null;
+            }
+        };
     }
 });

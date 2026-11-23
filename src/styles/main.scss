@@ -1,5 +1,16 @@
 @layer vuetify-overrides {
-  code, pre, .v-code {
+
+  code,
+  pre,
+  .v-code {
     font-family: var(--font-mono);
   }
+}
+
+.content-size {
+  position: absolute;
+  top: var(--v-layout-top);
+  left: var(--v-layout-left);
+  right: var(--v-layout-right);
+  bottom: var(--v-layout-bottom);
 }

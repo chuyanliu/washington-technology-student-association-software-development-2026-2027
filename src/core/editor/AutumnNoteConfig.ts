@@ -57,7 +57,7 @@ const ICONS = {
 };
 
 // context menu default items copied from AutumnNote since they are never exposed.
-const defaultItems: NonNullable<NonNullable<AutumnNoteEditorProps['options']>['contextMenu']>['items'] = [
+const contextMenuDefaultItems: NonNullable<NonNullable<AutumnNoteEditorProps['options']>['contextMenu']>['items'] = [
     { name: 'bold', label: 'Bold', icon: ICONS.bold, action: (ctx) => ctx.invoke('editor.bold') },
     { name: 'italic', label: 'Italic', icon: ICONS.italic, action: (ctx) => ctx.invoke('editor.italic') },
     { name: 'underline', label: 'Underline', icon: ICONS.underline, action: (ctx) => ctx.invoke('editor.underline') },
@@ -81,7 +81,7 @@ export const autumnNoteOptions: AutumnNoteEditorProps['options'] = {
         [linkBtn, uploadImgBtn],
         [undoBtn, redoBtn],
     ],
-    contextMenu: { items: defaultItems },
+    contextMenu: { items: contextMenuDefaultItems },
     bubbleToolbar: false,
     maxImageSize: MAX_IMG_SIZE
 }
@@ -89,7 +89,7 @@ export const autumnNoteOptions: AutumnNoteEditorProps['options'] = {
 export const autumnNoteMinOptions: AutumnNoteEditorProps['options'] = {
     theme: 'auto',
     toolbar: [],
-    contextMenu: { items: defaultItems },
+    contextMenu: { items: contextMenuDefaultItems },
     bubbleToolbarItems: ['bold', 'italic', 'underline', 'strikethrough', 'link', 'foreColor', 'hiliteColor', 'removeFormat', 'inlineCode'],
     bubbleToolbar: true,
     maxImageSize: MAX_IMG_SIZE,

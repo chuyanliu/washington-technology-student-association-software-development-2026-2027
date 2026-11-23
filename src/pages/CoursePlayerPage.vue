@@ -1,14 +1,16 @@
 <template>
   <!-- <VTextarea v-model="xml"></VTextarea> -->
-  <CourseRenderer :xml="xml"></CourseRenderer>
+  <CourseRenderer ref="courseRenderer" :xml="xml"></CourseRenderer>
 </template>
 
 <script lang="ts" setup>
 import CourseRenderer from '@/core/player/components/CourseRenderer.vue';
-import { ref } from 'vue';
+import { nextTick, onMounted, ref } from 'vue';
+
+const courseRenderer = ref<InstanceType<typeof CourseRenderer> | null>(null);
 
 const xml = ref<string>(`
-<Course id="testCourse" name="Test Course">
+<Course id="testCourse" name="Test Course" description="">
   <Lesson id="lesson1" name="1.1: Example Lesson">
     <Page id="page1" name="QUIZ #1: Question Test Page with Embedded HTML">
       <NodeFrame>
@@ -73,5 +75,8 @@ const xml = ref<string>(`
   
 `);
 
+onMounted(async () => {
 
+  await nextTick();
+});
 </script>

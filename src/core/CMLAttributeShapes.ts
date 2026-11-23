@@ -6,6 +6,7 @@ export const CMLAttributeShapes = {
     Course: z.object({
         id: uuidWithZod(),
         name: z.string(),
+        description: z.string(),
         authorId: z.string().default('unknown')
     }),
     Lesson: z.object({

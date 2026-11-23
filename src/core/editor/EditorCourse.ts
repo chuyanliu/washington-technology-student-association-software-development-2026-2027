@@ -1,9 +1,9 @@
 import { v4 } from "uuid";
-import { parseCMLText } from "../utils/parseCMLText.ts";
-import type { CMLNode } from "../CMLNode.ts";
 import { ref, type Ref } from "vue";
-import { fromIntermediate } from "../utils/intermediateNode.ts";
+import type { CMLNode } from "../CMLNode.ts";
 import { useUserStore } from "../stores/user.ts";
+import { fromIntermediate } from "../utils/intermediateNode.ts";
+import { parseCMLText } from "../utils/parseCMLText.ts";
 
 class EditorNamedItem {
     private id: string;
@@ -108,16 +108,20 @@ export class EditorLesson extends EditorNamedItem {
         this.pages = pages;
     }
     newPage() {
-        this.pages.push(new EditorLessonPage(v4(), decideNextName('New Page', this.pages)))
+        const page = new EditorLessonPage(v4(), decideNextName('New Page', this.pages));
+        this.pages.push(page);
+        return page;
     }
 }
 
 export class EditorCourse extends EditorNamedItem {
+    public description: string;
     public authorId: string;
     public lessons: EditorLesson[];
     constructor() {
         super(v4(), 'Untitled Course');
-        this.authorId = useUserStore().uuid;
+        this.description = '';
+        this.authorId = useUserStore().user?.uuid ?? 'unknown';
         this.lessons = [];
     }
     parse(xml: string) {
@@ -128,6 +132,7 @@ export class EditorCourse extends EditorNamedItem {
 
         this.setId(parsedResult.courseNode.attributes.id);
         this.name = parsedResult.courseNode.attributes.name;
+        this.description = parsedResult.courseNode.attributes.description;
         this.authorId = parsedResult.courseNode.attributes.authorId;
 
         for (const lessonNode of parsedResult.lessonNodes) {
@@ -147,10 +152,12 @@ export class EditorCourse extends EditorNamedItem {
         }
     }
     newLesson() {
-        this.lessons.push(new EditorLesson(v4(), decideNextName('New Lesson', this.lessons), []));
+        const lesson = new EditorLesson(v4(), decideNextName('New Lesson', this.lessons), []);
+        this.lessons.push(lesson);
+        return lesson;
     }
     newPage(lesson: EditorLesson) {
-        lesson.newPage();
+        return lesson.newPage();
     }
     deleteLesson(lesson: EditorLesson): boolean {
         if (!confirm(`Are you sure you want to delete "${lesson.name}"? You CANNOT undo this action!`)) return false;
@@ -176,6 +183,7 @@ export class EditorCourse extends EditorNamedItem {
             attributes: {
                 id: this.getId(),
                 name: this.name,
+                description: this.description,
                 authorId: this.authorId
             },
             children: this.lessons.map(lesson => ({

@@ -1,11 +1,11 @@
 <template>
-    <div class="pmlQuestion" v-for="{ question, prompt, answers } in (questions as Question[])">
+    <div class="pmlQuestion" v-for="{ question, prompt, answers } in (questions as RuntimeQuestion[])">
         <div class="pmlQuestion__prompt">
             <v-icon v-if="quizSubmitted" :icon="getQuestionCorrect(question as any) ? 'mdi-check' : 'mdi-close'" :color="getQuestionCorrect(question) ? 'green' : 'red'"></v-icon>
             <component :is="prompt"></component>
         </div>
         <div class="pmlQuestion__answers" v-if="question.attributes.type === 'mcq'">
-            <v-radio-group v-model="courseStore.data.quizData[getQuestionKey(question)]">
+            <v-radio-group v-model="courseStoreData.quizData[getQuestionKey(question)]">
                 <v-radio v-for="([answer, answerRender], index) in answers"
                     :value="answer.attributes.id" density="comfortable"
                     :color="getAnswerColor(question, answer)"
@@ -22,17 +22,17 @@
 </template>
 
 <script setup lang="ts">
+import { encapsulateZod } from '@/core/utils/encapsulateZod.ts';
+import { Mulberry32 } from '@/core/utils/Mulberry32.ts';
+import { shuffleArray } from '@/core/utils/shuffleArray.ts';
+import { safeJoinUuid } from '@/core/utils/uuidWithZod.ts';
+import { computed, markRaw, onMounted, onUnmounted, ref, type Component, type Raw } from 'vue';
 import z from 'zod';
 import type { PMLAttributeShapes } from '../../../PMLAttributeShapes.ts';
 import { PMLNode } from '../../../PMLNode.ts';
 import { makePMLTextRenderer } from '../../PMLNodeRenderer.ts';
-import { computed, markRaw, onMounted, ref, type Component, type Raw } from 'vue';
-import { usePlayerSessionStore } from '../../stores/session.ts';
 import { usePlayerCourseStore } from '../../stores/course.ts';
-import { safeJoinUuid } from '@/core/utils/uuidWithZod.ts';
-import { encapsulateZod } from '@/core/utils/encapsulateZod.ts';
-import { shuffleArray } from '@/core/utils/shuffleArray.ts';
-import { Mulberry32 } from '@/core/utils/Mulberry32.ts';
+import { usePlayerSessionStore } from '../../stores/session.ts';
 
 const props = defineProps<{
     _node: PMLNode<'Quiz'>,
@@ -41,8 +41,11 @@ const props = defineProps<{
 
 const courseStore = usePlayerCourseStore();
 const sessionStore = usePlayerSessionStore();
+(window as any).session = sessionStore;
 
-type Question = {
+const courseStoreData = computed(() => courseStore.getData());
+
+type RuntimeQuestion = {
     question: PMLNode<'Question'>;
     prompt: Raw<Component>;
     answers: Raw<[PMLNode<'Answer'>, Component][]>;
@@ -53,11 +56,11 @@ type Question = {
 const quizId = computed(() => props._node.attributes.id);
 const quizSubmitted = computed(() => courseStore.quizIsSubmitted(quizId.value));
 function getQuizSeed() {
-    return courseStore.data.quizSeed[quizId.value] ?? (courseStore.data.quizSeed[quizId.value] = Math.floor(Math.random() * 10000));
+    return courseStoreData.value.quizSeed[quizId.value] ?? (courseStoreData.value.quizSeed[quizId.value] = Math.floor(Math.random() * 10000));
 }
 
 // QUESTION PERSISTENCE ACCESS
-const questions = ref<Question[]>([]);
+const questions = ref<RuntimeQuestion[]>([]);
 function getQuestionKey(question: PMLNode<'Question'>) {
     return safeJoinUuid(quizId.value, question.attributes.id);
 }
@@ -65,21 +68,21 @@ function getQuestionCorrect(question: PMLNode<'Question'>) {
     const questionData = questions.value.find(e => e.question.attributes.id === question.attributes.id);
     if (!questionData) return false;
 
-    return questionData.correctAnswersId.includes(courseStore.data.quizData[getQuestionKey(question)]!);
+    return questionData.correctAnswersId.includes(courseStoreData.value.quizData[getQuestionKey(question)]!);
 }
 function getQuestionSeed(question: PMLNode<'Question'>) {
     const questionKey = getQuestionKey(question);
-    return courseStore.data.quizSeed[questionKey] ?? (courseStore.data.quizSeed[questionKey] = Math.floor(Math.random() * 10000));
+    return courseStoreData.value.quizSeed[questionKey] ?? (courseStoreData.value.quizSeed[questionKey] = Math.floor(Math.random() * 10000));
 }
 
 // ANSWER PERSISTENCE ACCESS
 function getAnswerColor(question: PMLNode<'Question'>, answer: PMLNode<'Answer'>) {
-    return quizSubmitted.value && (answer.attributes.correct || courseStore.data.quizData[getQuestionKey(question)] === answer.attributes.id) ? (answer.attributes.correct ? 'green' : 'red') : '';
+    return quizSubmitted.value && (answer.attributes.correct || courseStoreData.value.quizData[getQuestionKey(question)] === answer.attributes.id) ? (answer.attributes.correct ? 'green' : 'red') : '';
 }
 
 function submit() {
     if (!quizSubmitted.value) {
-        sessionStore.activeQuizzes--;
+        sessionStore.activeQuizzes.delete(props._node);
         courseStore.submitQuiz(quizId.value);
     }
 }
@@ -130,7 +133,11 @@ onMounted(() => {
     }
 
     if (!quizSubmitted.value) {
-        sessionStore.activeQuizzes++;
+        sessionStore.activeQuizzes.add(props._node);
     }
+});
+
+onUnmounted(() => {
+    sessionStore.activeQuizzes.delete(props._node);
 });
 </script>

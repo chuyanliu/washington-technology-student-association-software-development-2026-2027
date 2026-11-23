@@ -1,26 +1,40 @@
 <template>
-    <template v-if="quiz">
-        <div v-for="(question, index) in quiz.questions">
-            <v-card class="border border-opacity-25 rounded-md py-1">
-                <v-card-title>Question {{ index + 1 }} <v-btn color="red" variant="outlined" density="comfortable" class="float-right" @click="deleteQuestion(question)">Delete</v-btn></v-card-title>
-                <v-card-text class="flex flex-col gap-2.5">
-                    <div class="an-min">
-                        <span>Prompt:</span>
-                        <AutumnWrapper v-model="question.prompt" variant="min"></AutumnWrapper>
-                    </div>
-
-                    <div v-for="(answer, index) of question.answers" class="flex flex-row gap-2">
-                        <v-checkbox v-model="answer.correct" color="green" base-color="red" density="compact"></v-checkbox>
-                        <div class="an-min">
-                            <span>Answer {{ String.fromCharCode(index + 65) }}:</span>
-                            <AutumnWrapper v-model="answer.text" variant="min"></AutumnWrapper>
-                        </div>
-                    </div>
-                </v-card-text>
-            </v-card>
+    <div v-if="quiz" class="flex flex-col gap-1">
+        <v-checkbox v-model="quiz.shuffle" label="Shuffle Questions" density="compact"></v-checkbox>
+        <div class="flex flex-col gap-2.5">
+            <VueDraggable v-model="quiz.questions" class="flex flex-col gap-2.5">
+                <div v-for="(question, index) in quiz.questions" :key="question.id">
+                    <v-card class="border border-opacity-25 rounded-md py-1">
+                        <v-card-title>Question {{ index + 1 }} <v-btn color="red" variant="flat" density="comfortable" class="float-right" @click="deleteQuestion(question)">Delete</v-btn></v-card-title>
+                        <v-card-text class="flex flex-col gap-1">
+                            <div class="an-min">
+                                <span>Prompt:</span>
+                                <AutumnWrapper v-model="question.prompt" variant="min"></AutumnWrapper>
+                            </div>
+                            <v-checkbox v-model="question.shuffle" label="Shuffle Answers" density="compact"></v-checkbox>
+                            <div class="flex flex-col gap-2.5">
+                                <VueDraggable v-model="question.answers" class="flex flex-col gap-2.5">
+                                    <div v-for="(answer, index) of question.answers" :key="question.id" class="flex flex-row gap-2">
+                                        <v-checkbox v-model="answer.correct" color="green" base-color="red" density="compact"></v-checkbox>
+                                        <div class="an-min">
+                                            <span>Answer {{ String.fromCharCode(index + 65) }}:</span>
+                                            <AutumnWrapper v-model="answer.text" variant="min"></AutumnWrapper>
+                                        </div>
+                                        <v-btn color="red" size="small" icon="mdi-trash-can" @click="deleteAnswer(question, answer)"></v-btn>
+                                    </div>
+                                </VueDraggable>
+                                <v-btn variant="tonal" @click="newAnswer(question)">New Answer</v-btn>
+                            </div>
+                        </v-card-text>
+                    </v-card>
+                </div>
+            </VueDraggable>
+            <v-btn variant="tonal" @click="newQuestion()">New Question</v-btn>
         </div>
-        <v-btn variant="tonal" @click="newQuestion()">New Question</v-btn>
-    </template>
+    </div>
+    <div v-else-if="error">
+        {{ error }}
+    </div>
 </template>
 
 <script setup lang="ts">
@@ -28,9 +42,10 @@ import { PMLNode } from '@/core/PMLNode.ts';
 import { encapsulateZod } from '@/core/utils/encapsulateZod.ts';
 import { fromIntermediate } from '@/core/utils/intermediateNode.ts';
 import { parseXML } from '@/core/utils/parseXML.ts';
-import { nextTick, onMounted, ref, watch } from 'vue';
-import AutumnWrapper from '../AutumnWrapper.vue';
 import { v4 } from 'uuid';
+import { nextTick, onMounted, ref, watch } from 'vue';
+import { VueDraggable } from 'vue-draggable-plus';
+import AutumnWrapper from '../AutumnWrapper.vue';
 
 const model = defineModel();
 
@@ -83,18 +98,36 @@ watch(() => quiz.value, () => {
 }, { deep: true });
 
 function newQuestion() {
-    quiz.value!.questions.push({
+    const question: QuizQuestion = {
         id: v4(),
         prompt: '',
-        shuffle: false,
+        shuffle: true,
         multiple: false,
-        answers: [{ id: v4(), text: '', correct: false }, { id: v4(), text: '', correct: false }, { id: v4(), text: '', correct: false }, { id: v4(), text: '', correct: false }]
-    });
+        answers: []
+    };
+    for (let i = 0; i < 4; i++) {
+        newAnswer(question);
+    }
+    quiz.value!.questions.push(question);
 }
 function deleteQuestion(question: QuizQuestion) {
+    if (!confirm('Delete question? Cannot undo')) return;
+
     const index = quiz.value!.questions.indexOf(question);
     if (index > -1) {
         quiz.value!.questions.splice(index, 1);
+    }
+}
+
+function newAnswer(question: QuizQuestion) {
+    question.answers.push({ id: v4(), text: '', correct: false });
+}
+function deleteAnswer(question: QuizQuestion, answer: QuizQuestion['answers'][number]) {
+    if (!confirm('Delete answer? Cannot undo')) return;
+
+    const index = question.answers.indexOf(answer);
+    if (index > -1) {
+        question.answers.splice(index, 1);
     }
 }
 

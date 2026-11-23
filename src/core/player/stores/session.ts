@@ -1,9 +1,10 @@
+import type { PMLNode } from "@/core/PMLNode.ts";
 import { defineStore } from "pinia";
+
 export const usePlayerSessionStore = defineStore('player/session', {
     state: () => {
-
         return {
-            activeQuizzes: 0,
+            activeQuizzes: new Set<PMLNode<'Quiz'>>(),
         }
     }
 });

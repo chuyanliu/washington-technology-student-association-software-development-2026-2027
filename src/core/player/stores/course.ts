@@ -2,14 +2,17 @@ import { defineStore } from "pinia";
 import { ref, watch } from "vue";
 
 type CourseData = {
+    version: 1,
     cursor?: { lesson: string, page: string };
-    quizSubmit: Record<string, boolean>;
+    quizSubmit: Record<string, number>;
     quizData: Record<string, string | null>;
     quizSeed: Record<string, number>;
 }
 
+/** returns a clean copy of default data */
 function defaultData(): CourseData {
     return {
+        version: 1,
         cursor: undefined,
         quizSubmit: {},
         quizData: {},
@@ -17,38 +20,72 @@ function defaultData(): CourseData {
     }
 }
 
+/** returns the key used for local storage regarding the active quiz */
 function getKey(key: string) {
     return `@courseSave-${key}`;
 }
 
 export const usePlayerCourseStore = defineStore('player/course', {
     state: () => {
-        const data = ref<CourseData>(defaultData());
+        const courseId = ref<string>();
 
-        function load(courseId: string) {
-            const saved = localStorage.getItem(getKey(courseId));
-            data.value = saved ? { ...defaultData(), ...JSON.parse(saved) } : defaultData();
+        const realData = ref<CourseData>(defaultData());
+        const previewData = ref<CourseData>(defaultData());
+        const isPreviewing = ref<boolean>(false);
+
+        function load(id: string) {
+            // store a copy of the active course id
+            courseId.value = id;
+
+            const saved = localStorage.getItem(getKey(id));
+            realData.value = saved ? { ...defaultData(), ...JSON.parse(saved) } : defaultData();
         }
 
-        function save(courseId: string) {
-            localStorage.setItem(getKey(courseId), JSON.stringify(data.value, null, 0));
+        function save(id: string) {
+            // do not save editor previewing state
+            if (isPreviewing.value) return;
+
+            localStorage.setItem(getKey(id), JSON.stringify(realData.value, null, 0));
         }
 
-        watch(() => data.value, (d) => {
-            console.log(d);
+        watch(() => realData.value, () => {
+            // only if the course id is valid, then we save the data
+            if (courseId.value) {
+                save(courseId.value);
+            }
         }, { deep: true });
 
         return {
-            data,
+            courseId,
+
+            isPreviewing,
+            getData() {
+                // use the same entry point to decide whether to use preview data or real data
+                return isPreviewing.value ? previewData.value : realData.value;
+            },
+
             load,
             save,
 
             quizIsSubmitted(qid: string) {
-                return data.value.quizSubmit[qid] ?? false;
+                // the quiz is considered submitted if it has a submission timestamp and is not 0 
+                const quizSubmitTime = this.getData().quizSubmit[qid] as (number | undefined);
+                return typeof quizSubmitTime === 'number' && (quizSubmitTime > 0);
             },
             submitQuiz(qid: string) {
-                return data.value.quizSubmit[qid] = true;
-            }
+                // submit the quiz by setting the submission timestamp to now
+                return this.getData().quizSubmit[qid] = Date.now();
+            },
+
+            enablePreview() {
+                // set preview mode to true and reset temporary data
+                isPreviewing.value = true;
+                previewData.value = defaultData();
+            },
+            disablePreview() {
+                // toggle back to normal save data
+                isPreviewing.value = false;
+            },
         }
     }
 });
