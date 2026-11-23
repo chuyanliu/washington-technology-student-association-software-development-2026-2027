@@ -4,6 +4,7 @@ import DOMPurify from 'dompurify';
 import { encapsulateZod } from "../utils/encapsulateZod.ts";
 import { PMLNode } from "../PMLNode.ts";
 import { PMLNodeRendererMap } from "./PMLNodeRendererMap.ts";
+import { toIntermediate, type StringifiableIntermediateNode, type ParsedIntermediateNode } from "../utils/intermediateNode.ts";
 
 export function makePMLChildRenderer(pmlNode?: RawMLNode) {
     return defineComponent({
@@ -30,39 +31,7 @@ export function makePMLTextRenderer(pmlNode?: RawMLNode) {
     
 }
 
-export type IntermediateNode = {
-    raw?: Element | Node;
-    tag: string;
-    attributes?: Record<string, string>;
-    children?: IntermediateNode[]
-} | string | null;
-
-function toIntermediate(node: Element | Node): IntermediateNode {
-    switch (node.nodeType) {
-        case Node.TEXT_NODE:
-            return node.nodeValue ?? null;
-        case Node.ELEMENT_NODE:
-            // const s = sanitizeElement(node as Element);
-            // if (!s) return null;
-            const s = node;
-
-            return {
-                raw: s,
-                tag: s.nodeName as string,
-                attributes: s instanceof Element ? Array.from(s.attributes).reduce((a, b) => { a[b.name] = b.value; return a; }, {} as Record<string, string>) : undefined,
-                children: Array.from(s.childNodes).map(toIntermediate).filter(Boolean)
-            };
-        case Node.COMMENT_NODE:
-            return null;
-        default:
-            return {
-                tag: 'Unknown',
-                children: [`Unknown element type: ${node.nodeName}`]
-            }
-    }
-}
-
-function renderForTextFrame(child: IntermediateNode): VNode | string | null {
+function renderForTextFrame(child: ParsedIntermediateNode): VNode | string | null {
     if (!child) return null;
     if (typeof child === 'string') {
         return child;
@@ -87,7 +56,7 @@ function renderForTextFrame(child: IntermediateNode): VNode | string | null {
     return null;
 }
 
-function renderForNodeFrame(child: IntermediateNode): VNode | string | null {
+function renderForNodeFrame(child: ParsedIntermediateNode): VNode | string | null {
     return encapsulateZod(() => {
         if (!child || typeof child !== 'object') return null;
 

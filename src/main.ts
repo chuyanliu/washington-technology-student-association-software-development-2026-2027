@@ -18,6 +18,8 @@ import 'unfonts.css'
 import './styles/tailwind.css'
 import './styles/main.scss'
 
+import './styles/style.css'
+
 const app = createApp(App)
 
 registerPlugins(app)

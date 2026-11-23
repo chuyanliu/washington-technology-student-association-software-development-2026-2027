@@ -1,5 +1,6 @@
 import { CMLNode } from "../CMLNode.ts";
 import { encapsulateZod } from "./encapsulateZod.ts";
+import { parseXML } from "./parseXML.ts";
 
 export class UGCError extends Error { };
 
@@ -9,11 +10,10 @@ export type ParsedCMLData = {
     lessonNodeToPages: Map<CMLNode<'Lesson'>, CMLNode<'Page'>[]>;
 }
 
-const parser = new DOMParser();
 export function parseCMLText(text: string): ReturnType<typeof encapsulateZod<() => ParsedCMLData | null>> {
     return encapsulateZod(() => {
         const value = {} as ParsedCMLData;
-        const doc = parser.parseFromString(text, 'text/xml');
+        const doc = parseXML(text);
         if (doc.getElementsByTagName('script').length > 0) {
             throw new UGCError('script not allowed');
         }

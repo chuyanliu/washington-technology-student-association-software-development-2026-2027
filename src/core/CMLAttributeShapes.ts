@@ -5,7 +5,8 @@ import { uuidWithZod } from "./utils/uuidWithZod.ts";
 export const CMLAttributeShapes = {
     Course: z.object({
         id: uuidWithZod(),
-        name: z.string()
+        name: z.string(),
+        authorId: z.string().default('unknown')
     }),
     Lesson: z.object({
         id: uuidWithZod(),
@@ -13,7 +14,6 @@ export const CMLAttributeShapes = {
     }),
     Page: z.object({
         id: uuidWithZod(),
-        name: z.string(),
-        type: z.enum(['normal', 'quiz']).default('normal')
+        name: z.string()
     }),
 } as const;

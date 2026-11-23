@@ -1,10 +1,13 @@
 import { v4 } from "uuid";
 import { parseCMLText } from "../utils/parseCMLText.ts";
 import type { CMLNode } from "../CMLNode.ts";
+import { ref, type Ref } from "vue";
+import { fromIntermediate } from "../utils/intermediateNode.ts";
+import { useUserStore } from "../stores/user.ts";
 
 class EditorNamedItem {
     private id: string;
-    private name: string;
+    public name: string;
     constructor(id: string, name: string) {
         this.id = id;
         this.name = name;
@@ -12,43 +15,109 @@ class EditorNamedItem {
     getId() {
         return this.id;
     }
-    getName() {
-        return this.name;
-    }
     setId(value: string) {
         this.id = value;
     }
-    setName(value: string) {
-        this.name = value;
-    }
 }
 
-export class EditorLessonPage extends EditorNamedItem {
-    private root: CMLNode<'Page'>;
-    constructor(id: string, name: string, root: CMLNode<'Page'>) {
-        super(id, name);
-        this.root = root;
+export enum EditorLessonPageFrameType {
+    Null,
+    Node,
+    Text
+}
+
+
+let editorLessonPageFrameCount = 0;
+export class EditorLessonPageFrame {
+    public internalId: number;
+    public data: Ref<string, string>;
+    private type: EditorLessonPageFrameType;
+    constructor(type: EditorLessonPageFrameType, content: string) {
+        this.internalId = editorLessonPageFrameCount++;
+        this.data = ref(content);
+        this.type = type;
     }
-    getRoot() {
-        return this.root;
+    getType() {
+        return this.type;
+    }
+}
+export class EditorLessonPage extends EditorNamedItem {
+    public frames: EditorLessonPageFrame[];
+    constructor(id: string, name: string) {
+        super(id, name);
+        this.frames = [];
+    }
+    read(root: CMLNode<'Page'>) {
+
+        console.log('read', root);
+        this.frames = [];
+        for (const child of root.getRawNode().children) {
+            let type: EditorLessonPageFrameType = EditorLessonPageFrameType.Null;
+            if (child.tagName === 'NodeFrame') {
+                type = EditorLessonPageFrameType.Node;
+            } else if (child.tagName === 'TextFrame') {
+                type = EditorLessonPageFrameType.Text;
+            }
+            if (type !== EditorLessonPageFrameType.Null) {
+                this.frames.push(new EditorLessonPageFrame(type, child.innerHTML));
+            }
+        }
+    }
+    addFrame(type: EditorLessonPageFrameType) {
+        switch (type) {
+            case EditorLessonPageFrameType.Node:
+                this.frames.push(new EditorLessonPageFrame(EditorLessonPageFrameType.Node, fromIntermediate({ tag: 'Quiz', attributes: { id: v4() } })));
+                break;
+            case EditorLessonPageFrameType.Text:
+                this.frames.push(new EditorLessonPageFrame(EditorLessonPageFrameType.Text, ''));
+                break;
+        }
+    }
+    deleteFrame(frame: EditorLessonPageFrame) {
+        if (!confirm(`Are you sure you want to delete Frame@${frame.internalId} (Type:${frame.getType()})? You CANNOT undo this action!`)) return false;
+
+        const index = this.frames.indexOf(frame);
+        if (index > -1) {
+            this.frames.splice(index, 1);
+        }
+    }
+    requestContent() {
+        const content = [];
+        for (const frame of this.frames) {
+            console.log(frame);
+
+            // since frame.data is a ref, calling .data.value if the frame itself is ref-wrapped will result in undefined 
+            const value = frame.data.value ?? frame.data as any;
+
+            content.push(fromIntermediate(frame.getType() === EditorLessonPageFrameType.Node ? {
+                tag: 'NodeFrame',
+                innerHTML: value,
+            } : {
+                tag: 'TextFrame',
+                copyChildrenFromHTML: value
+            }));
+        }
+        return content.join('');
     }
 }
 
 export class EditorLesson extends EditorNamedItem {
-    private pages: EditorLessonPage[];
+    public pages: EditorLessonPage[];
     constructor(id: string, name: string, pages: EditorLessonPage[] = []) {
         super(id, name);
         this.pages = pages;
     }
-    getPages() {
-        return this.pages;
+    newPage() {
+        this.pages.push(new EditorLessonPage(v4(), decideNextName('New Page', this.pages)))
     }
 }
 
 export class EditorCourse extends EditorNamedItem {
-    private lessons: EditorLesson[];
+    public authorId: string;
+    public lessons: EditorLesson[];
     constructor() {
-        super(v4(), 'Untitled Lesson');
+        super(v4(), 'Untitled Course');
+        this.authorId = useUserStore().uuid;
         this.lessons = [];
     }
     parse(xml: string) {
@@ -58,7 +127,8 @@ export class EditorCourse extends EditorNamedItem {
         if (!parsedResult || parsed.errors.length) return console.error('unable to parse lesson', parsed.errors);
 
         this.setId(parsedResult.courseNode.attributes.id);
-        this.setName(parsedResult.courseNode.attributes.name);
+        this.name = parsedResult.courseNode.attributes.name;
+        this.authorId = parsedResult.courseNode.attributes.authorId;
 
         for (const lessonNode of parsedResult.lessonNodes) {
             const pages = parsedResult.lessonNodeToPages.get(lessonNode);
@@ -67,12 +137,72 @@ export class EditorCourse extends EditorNamedItem {
             const lesson = new EditorLesson(
                 lessonNode.attributes.id,
                 lessonNode.attributes.name,
-                pages.map(p => new EditorLessonPage(p.attributes.id, p.attributes.name, p))
+                pages.map(p => {
+                    const page = new EditorLessonPage(p.attributes.id, p.attributes.name);
+                    page.read(p);
+                    return page;
+                })
             );
             this.lessons.push(lesson);
         }
     }
-    getLessons() {
-        return this.lessons;
+    newLesson() {
+        this.lessons.push(new EditorLesson(v4(), decideNextName('New Lesson', this.lessons), []));
     }
+    newPage(lesson: EditorLesson) {
+        lesson.newPage();
+    }
+    deleteLesson(lesson: EditorLesson): boolean {
+        if (!confirm(`Are you sure you want to delete "${lesson.name}"? You CANNOT undo this action!`)) return false;
+
+        const index = this.lessons.indexOf(lesson);
+        if (index > -1) {
+            this.lessons.splice(index, 1);
+        }
+        return true;
+    }
+    deletePage(lesson: EditorLesson, page: EditorLessonPage): boolean {
+        if (!confirm(`Are you sure you want to delete "${page.name}" on lesson "${lesson.name}"? You CANNOT undo this action!`)) return false;
+
+        const index = lesson.pages.indexOf(page);
+        if (index > -1) {
+            lesson.pages.splice(index, 1);
+        }
+        return true;
+    }
+    requestSerialize() {
+        return fromIntermediate({
+            tag: 'Course',
+            attributes: {
+                id: this.getId(),
+                name: this.name,
+                authorId: this.authorId
+            },
+            children: this.lessons.map(lesson => ({
+                tag: 'Lesson',
+                attributes: {
+                    id: lesson.getId(),
+                    name: lesson.name,
+                },
+                children: lesson.pages.map(page => ({
+                    tag: 'Page',
+                    attributes: {
+                        id: page.getId(),
+                        name: page.name,
+                    },
+                    innerHTML: page.requestContent()
+                })) as Parameters<typeof fromIntermediate>[0][]
+            })) as Parameters<typeof fromIntermediate>[0][]
+        })
+    }
+}
+
+function decideNextName(stem: string, array: EditorNamedItem[]) {
+    const nameWith = (id: number) => id === 0 ? stem : `${stem} (${id})`;
+    let index: number = 0, potentialName: string | null = null;
+    while (!potentialName || array.find(e => e.name === potentialName)) {
+        potentialName = nameWith(index);
+        index++;
+    }
+    return potentialName;
 }

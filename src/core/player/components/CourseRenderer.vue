@@ -109,6 +109,12 @@ watch(() => props.xml, (text) => {
   lessonNodes.value = parsedResult.lessonNodes;
   lessonNodeToPages.value = parsedResult.lessonNodeToPages;
 }, { immediate: true });
+
+defineExpose({
+  setCursorById(lessonId: string, pageId?: string) {
+    
+  }
+})
 </script>
 
 <style>
