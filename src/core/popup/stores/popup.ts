@@ -3,6 +3,7 @@ import { markRaw, ref, type Component } from 'vue';
 
 export enum PopType {
     Confirm,
+    ConfirmDanger,
     Prompt,
     Alert,
     Component,
@@ -10,6 +11,7 @@ export enum PopType {
 
 type PopTypeToReturnType = {
     [PopType.Confirm]: boolean;
+    [PopType.ConfirmDanger]: boolean;
     [PopType.Prompt]: string;
     [PopType.Alert]: void;
     [PopType.Component]: any;
@@ -30,7 +32,14 @@ export const usePopupStore = defineStore('popup/popup', () => {
     const popups = ref<Pop<any>[]>([]);
     let index = 0;
 
-    function openPop<T extends PopType>(type: T, defaultValue: PopTypeToReturnType[T], dismissable: boolean, title?: string, message?: string | Component, componentProps?: Record<string, any>): Promise<PopTypeToReturnType[T]> {
+    function openPop<T extends PopType>(
+        type: T,
+        defaultValue: PopTypeToReturnType[T],
+        dismissable: boolean,
+        title?: string,
+        message?: string | Component,
+        componentProps?: Record<string, any>
+    ): Promise<PopTypeToReturnType[T]> {
         return new Promise<any>((resolve) => {
             popups.value.push({
                 id: index++,
@@ -58,6 +67,10 @@ export const usePopupStore = defineStore('popup/popup', () => {
         return await openPop(PopType.Confirm, dismissable, false, title, message);
     }
 
+    async function confirmDanger(message: string, title = 'Confirm', dismissable = true) {
+        return await openPop(PopType.ConfirmDanger, dismissable, false, title, message);
+    }
+
     async function prompt(message: string, title = 'Prompt', defaultValue: string, dismissable = true) {
         return await openPop(PopType.Prompt, defaultValue, dismissable, title, message);
     }
@@ -76,6 +89,7 @@ export const usePopupStore = defineStore('popup/popup', () => {
         openPop,
         closePop,
         confirm,
+        confirmDanger,
         prompt,
         alert,
         showComponent,

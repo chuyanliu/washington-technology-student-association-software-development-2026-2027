@@ -7,6 +7,7 @@ import {
     ulBtn, olBtn, linkBtn,
     undoBtn, redoBtn,
 } from 'autumnnote';
+import { usePopupStore } from "../popup/stores/popup.ts";
 
 // ===================== Define reusable values for AutumnNote configuration =====================
 
@@ -27,7 +28,7 @@ export const uploadImgBtn = {
 
             console.log(file.size);
             if (file.size > MAX_IMG_SIZE) {
-                alert('Exceeds maximum file size 5 MB');
+                usePopupStore().alert('Exceeds maximum file size 5 MB');
                 return;
             }
 

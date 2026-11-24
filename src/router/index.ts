@@ -8,7 +8,6 @@
 import CourseEditorPage from '@/pages/CourseEditorPage.vue'
 import CoursePlayerPage from '@/pages/CoursePlayerPage.vue'
 import HomePage from '@/pages/HomePage.vue'
-import UserPage from '@/pages/UserPage.vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 
 const router = createRouter({
@@ -24,13 +23,15 @@ const router = createRouter({
       props: true
     },
     {
-      path: '/editor/:courseId',
+      path: '/editor',
       component: CourseEditorPage,
-      props: true
+      props: {
+        create: true
+      }
     },
     {
-      path: '/user/:userId',
-      component: UserPage,
+      path: '/editor/:courseId',
+      component: CourseEditorPage,
       props: true
     },
   ],

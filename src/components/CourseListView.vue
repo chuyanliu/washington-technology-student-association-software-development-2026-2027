@@ -1,29 +1,70 @@
 <template>
-    <div class="p-5 gap-5" :class="vertical ? 'flex flex-col' : 'grid grid-flow-col'">
-        <v-card v-if="courses && courses.length > 0" v-for="course in courses" class="flex flex-col">
-            <v-card-title>{{ course.title }}</v-card-title>
-            <v-card-subtitle>by {{ course.authorName }}</v-card-subtitle>
-            <v-card-text class="flex-1">{{ course.description }}</v-card-text>
-            <v-card-actions>
-                <div class="flex-1"></div>
-                <v-btn variant="tonal" @click="$router.push(`/player/${course.uuid}`), emit('click')">Play</v-btn>
-                <v-btn variant="flat" @click="$router.push(`/editor/${course.uuid}`), emit('click')" v-if="course.authorUuid === userStore.user?.uuid" color="primary">Edit</v-btn>
-            </v-card-actions>
-        </v-card>
+    <div class="p-5 gap-5 bg-background" :class="isCompact ? 'flex flex-col' : 'grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] '">
+        <template v-if="courses">
+            <template v-if="courses.length > 0">
+                <v-card v-if="courses" v-for="course in courses" class="flex flex-col py-1.5 px-1" :density="isCompact ? 'compact' : 'default'">
+                    <v-card-title class="text-wrap">{{ course.name }}</v-card-title>
+                    <v-card-subtitle>by {{ course.authorName }}</v-card-subtitle>
+                    <v-card-text class="flex-1">{{ course.description }}</v-card-text>
+                    <v-card-actions>
+                        <div class="flex-1"></div>
+                        <v-btn variant="tonal" @click="actionPlayCourse(course)" color="success" icon="mdi-play"></v-btn>
+                        <template v-if="course.authorId === userStore.user?.id">
+                            <v-btn variant="tonal" @click="actionEditCourse(course)" color="primary" icon="mdi-pencil"></v-btn>
+                            <v-btn variant="tonal" @click="actionDeleteCourse(course)" color="red" icon="mdi-trash-can"></v-btn>
+                        </template>
+                    </v-card-actions>
+                </v-card>
+            </template>
+            <template v-else>{{ isCompact ? 'Nothing to display.' : 'No courses to load. Try creating one!' }}</template>
+        </template>
         <div v-else>Unable to load courses</div>
     </div>
 </template>
 
 <script setup lang="ts">
-import type { Server } from '@/core/api/Server.ts';
+import { Server, type TableCourse } from '@/core/api/Server.ts';
+import { usePopupStore } from '@/core/popup/stores/popup.ts';
 import { useUserStore } from '@/core/stores/user.ts';
+import router from '@/router/index.ts';
 
 const props = withDefaults(defineProps<{
-    vertical?: boolean,
-    courses: NonNullable<Awaited<ReturnType<typeof Server.getCourses>>> | null
-}>(), { vertical: false });
+    isCompact?: boolean,
+    courses: TableCourse[] | null
+}>(), { isCompact: false });
 
 const emit = defineEmits(['click']);
 
+const popupStore = usePopupStore();
 const userStore = useUserStore();
+
+function actionPlayCourse(course: TableCourse) {
+    router.push(`/player/${course.id}`);
+    emit('click');
+}
+function actionEditCourse(course: TableCourse) {
+    router.push(`/editor/${course.id}`);
+    emit('click');
+}
+async function actionDeleteCourse(course: TableCourse) {
+    if (!await popupStore.confirmDanger('Really delete this course? This action is not reversable.', 'Confirm Deletion')) return;
+
+    const response = await Server.deleteCourse(course.id);
+    if (response.errors) {
+        return popupStore.alert('Unable to delete this course.');
+    } else {
+        // client side update
+        if (props.courses) {
+            try {
+                const index = props.courses.indexOf(course);
+                if (index > -1) {
+                    props.courses.splice(index, 1);
+                }
+            } catch { }
+        }
+
+        // show alert
+        return popupStore.alert('Successfully deleted this course.');
+    }
+}
 </script>

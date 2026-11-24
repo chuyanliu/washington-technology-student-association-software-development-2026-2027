@@ -1,133 +1,213 @@
-type TableUser = {
-    uuid: string;
+import { Filter } from "bad-words";
+import { parseCMLText } from "../utils/parseCMLText.ts";
+
+export type TableUser = {
+    id: string;
     username: string;
     first: string;
     last?: string;
     courses: string[]
 }
 
-type TableCourse = {
-    uuid: string;
+export type TableCourse = {
+    id: string;
     data: string;
-    title: string;
+    name: string;
     description: string;
-    authorUuid: string;
+    authorId: string;
     authorName?: string;
 }
 
-type Tables = {
+export type Tables = {
     users: TableUser[];
     courses: TableCourse[];
 }
 
-const tables: Tables = {
+const tablesDefault: Tables = {
     users: [
         {
-            uuid: 'e5499d60-a8f5-4e26-aea8-2f3e369a0a5b',
-            username: 'jdoe',
-            first: 'John',
-            last: 'Doe',
-            courses: ['8ad49901-970f-4725-b55e-498a43e665e0', '8ad49901-970f-4725-b55e-498a43e665e1', '8ad49901-970f-4725-b55e-498a43e665e2']
+            id: 'e5499d60-a8f5-4e26-aea8-2f3e369a0a5b',
+            username: 'demoaccount',
+            first: 'Demo',
+            last: 'Account',
+            courses: []
         }
     ],
-    courses: [
-        {
-            uuid: '8ad49901-970f-4725-b55e-498a43e665e0',
-            data: `<Course id="8ad49901-970f-4725-b55e-498a43e665e0" name="Example Course" description="" authorId="e5499d60-a8f5-4e26-aea8-2f3e369a0a5b"><Lesson id="63ed991a-b529-42de-8759-b634a7f7024b" name="test Lesson"><Page id="edd5b3aa-9de8-4ba5-b566-d9079ef95c18" name="Test Page"><TextFrame>This is an example course assigned under a user</TextFrame></Page></Lesson></Course>`,
-            title: 'Example Course',
-            description: '',
-            authorUuid: 'e5499d60-a8f5-4e26-aea8-2f3e369a0a5b',
-        },
-        {
-            uuid: '8ad49901-970f-4725-b55e-498a43e665e1',
-            data: `<Course id="8ad49901-970f-4725-b55e-498a43e665e0" name="Example Course" description="" authorId="e5499d60-a8f5-4e26-aea8-2f3e369a0a5b"><Lesson id="63ed991a-b529-42de-8759-b634a7f7024b" name="test Lesson"><Page id="edd5b3aa-9de8-4ba5-b566-d9079ef95c18" name="Test Page"><TextFrame>This is an example course assigned under a user</TextFrame></Page></Lesson></Course>`,
-            title: 'Example Course 1',
-            description: '',
-            authorUuid: 'e5499d60-a8f5-4e26-aea8-2f3e369a0a5b',
-        },
-        {
-            uuid: '8ad49901-970f-4725-b55e-498a43e665e2',
-            data: `<Course id="8ad49901-970f-4725-b55e-498a43e665e0" name="Example Course" description="" authorId="e5499d60-a8f5-4e26-aea8-2f3e369a0a5b"><Lesson id="63ed991a-b529-42de-8759-b634a7f7024b" name="test Lesson"><Page id="edd5b3aa-9de8-4ba5-b566-d9079ef95c18" name="Test Page"><TextFrame>This is an example course assigned under a user</TextFrame></Page></Lesson></Course>`,
-            title: 'Example Course 2',
-            description: 'THIS IS THE DESCRIPTION TEXT',
-            authorUuid: 'e5499d60-a8f5-4e26-aea8-2f3e369a0a5b',
-        },
-        {
-            uuid: '8ad49901-970f-4725-b55e-498a43e665e3',
-            data: `<Course id="8ad49901-970f-4725-b55e-498a43e665e0" name="Example Course" description="" authorId="e5499d60-a8f5-4e26-aea8-2f3e369a0a5b"><Lesson id="63ed991a-b529-42de-8759-b634a7f7024b" name="test Lesson"><Page id="edd5b3aa-9de8-4ba5-b566-d9079ef95c18" name="Test Page"><TextFrame>This is an example course assigned under a user</TextFrame></Page></Lesson></Course>`,
-            title: 'Example Course 3',
-            description: '',
-            authorUuid: 'e5499d60-a8f5-4e26-aea8-2f3e369a0a5b',
-        },
-        {
-            uuid: '8ad49901-970f-4725-b55e-498a43e665e4',
-            data: `<Course id="8ad49901-970f-4725-b55e-498a43e665e0" name="Example Course" description="" authorId="e5499d60-a8f5-4e26-aea8-2f3e369a0a5b"><Lesson id="63ed991a-b529-42de-8759-b634a7f7024b" name="test Lesson"><Page id="edd5b3aa-9de8-4ba5-b566-d9079ef95c18" name="Test Page"><TextFrame>This is an example course assigned under a user</TextFrame></Page></Lesson></Course>`,
-            title: 'Example Course 4',
-            description: '',
-            authorUuid: 'e5499d60-a8f5-4e26-aea8-2f3e369a0a5b',
-        }
-    ]
+    courses: []
 }
 
-// type EndpointRequest = {
-//     emptyRequest: null | undefined | {}
-//     uuidRequest: {
-//         uuid: string
-//     }
-// }
-
-// type Endpoints = {
-//     getUser: {
-//         request: EndpointRequest['uuidRequest'];
-//         response: TableUser;
-//     };
-//     getUserCourses: {
-//         request: EndpointRequest['uuidRequest'];
-//         response: TableCourse[];
-//     };
-//     getCourse: {
-//         request: EndpointRequest['uuidRequest'];
-//         response: TableCourse;
-//     };
-//     getCourses: {
-//         request: EndpointRequest['emptyRequest'];
-//         response: TableCourse[];
-//     };
-// }
+const profanity = new Filter();
 
 function processCourse(course?: TableCourse) {
     if (!course) return null;
-    const user = tables.users.find(e => e.uuid === course.authorUuid);
-    course.authorName = user ? [user.first, user.last].filter(Boolean).join(' ') : 'Deleted User';
+    const user = Server.data.users.find(e => e.id === course.authorId);
+    course.authorName = user ? profanity.clean([user.first, user.last].filter(Boolean).join(' ')) : 'Deleted User';
     return course;
 }
 
+/**
+ * This `Server` class simulates what a real server class may look
+ * like, but it does not provide any real security. All data is
+ * stored on the client and all requests are assumed to be allowed.
+ * This level of trust should not be exposed to the users in real
+ * world scenarios.
+ * 
+ * For demonstrative purposes only. Changes must be made to the
+ * authentication before real deployment.
+ */
 export class Server {
-    // static async api<T extends keyof Endpoints>(endpoint: T, request: Endpoints[T]['request']): Promise<Endpoints[T]['response'] | null> {
-    //     switch (endpoint) {
-    //         case 'getUser':
-    //             return tables.users.find((user) => user.uuid === request.uuid) ?? null;
-    //         case 'getUserCourses':
-    //             return tables.courses.filter((course) => tables.users.find((user) => user.uuid === request.uuid)?.courses?.includes?.(course.uuid)) ?? null;
-    //         case 'getCourse':
-    //             return tables.courses.find((course) => course.uuid === request.uuid) ?? null;
-    //         case 'getCourses':
-    //             return tables.courses;
-    //         default:
-    //             console.error(`[api] unknown enpoint "${endpoint}"`, request);
-    //             return null;
-    //     }
-    // }
-    static async getUser(uuid: string) {
-        return tables.users.find((user) => user.uuid === uuid) ?? null;
+    static readonly dbName = '@serverData';
+    static data: Tables;
+
+    private static readonly dbVersion = 1;
+    private static dbPromise: Promise<IDBDatabase> | null = null;
+    private static async dbOpen() {
+        if (this.dbPromise) return this.dbPromise;
+
+        return this.dbPromise = new Promise((resolve, reject) => {
+            const r = indexedDB.open(this.dbName, this.dbVersion);
+
+            r.addEventListener('upgradeneeded', () => {
+                const db = r.result;
+
+                for (const key of ['users', 'courses'] as const) {
+                    db.createObjectStore(key, { keyPath: 'id' });
+                }
+            });
+
+            r.addEventListener('success', () => {
+                const result = r.result;
+                result.onversionchange = () => {
+                    this.dbPromise = null;
+                    result.close();
+                };
+                resolve(result);
+            });
+
+            r.addEventListener('error', () => {
+                this.dbPromise = null;
+                reject(r.error);
+            });
+        });
     }
-    static async getUserCourses(uuid: string) {
-        return tables.courses.filter((course) => tables.users.find((user) => user.uuid === uuid)?.courses?.includes?.(course.uuid)) ?? null;
+
+    static async load() {
+        // const get = localStorage.getItem(this.dbName);
+        // if (get) {
+        //     this.data = JSON.parse(get);
+        // } else {
+        //     this.data = tablesDefault;
+        // }
+
+        this.data = {} as any;
+        for (const store of ['users', 'courses'] as const) {
+            const db = await this.dbOpen();
+
+            const result = await new Promise<any[]>((resolve, reject) => {
+                const r = db.transaction(store, 'readonly').objectStore(store).getAll();
+
+                r.onsuccess = () => resolve(r.result);
+                r.onerror = () => reject(r.error);
+            });
+
+            this.data[store] = result.length > 0 ? result : tablesDefault[store];
+        }
+        await this.save();
     }
-    static async getCourse(uuid: string) {
-        return processCourse(tables.courses.find((course) => course.uuid === uuid)) ?? null;
+    private static async save() {
+        // localStorage.setItem(this.dbName, JSON.stringify(this.data, null, 0));
+
+        const db = await this.dbOpen();
+        return new Promise<void>((resolve, reject) => {
+            const transaction = db.transaction(['users', 'courses'], 'readwrite');
+
+            for (const storeName of ['users', 'courses'] as const) {
+                const store = transaction.objectStore(storeName);
+                // normally bad practice, but this is a small application
+                store.clear();
+                this.data[storeName].forEach(item => store.put(item));
+            }
+
+            transaction.oncomplete = () => resolve();
+            transaction.onerror = () => reject(transaction.error);
+            transaction.onabort = () => reject(transaction.error);
+        });
+    }
+
+    private static createServerResponse<T>(data: T | null, errors?: any[]) {
+        if (errors && errors.length) {
+            return {
+                errors: errors
+            }
+        } else {
+            return {
+                data: data
+            }
+        }
+    }
+    static authenticate(_requestedUserId?: string | null, _requestedCourseId?: string | null) {
+        /**
+         * if this were to really be implemented, i would check if the
+         * user is an admin OR if the user id matches the requested id
+         */
+        return true;
+    }
+
+    // no permission level
+
+    static async getUser(userId: string) {
+        return Server.data.users.find((user) => user.id === userId) ?? null;
+    }
+    static async getUserCourses(userId: string) {
+        return Server.data.courses.filter((course) => Server.data.users.find((user) => user.id === userId)?.courses?.includes?.(course.id)) ?? null;
+    }
+    static async getCourse(courseId: string) {
+        return processCourse(Server.data.courses.find((course) => course.id === courseId)) ?? null;
     }
     static async getCourses() {
-        return tables.courses.map(processCourse).filter(e => e !== null && typeof e === 'object');
+        return Server.data.courses.map(processCourse).filter(e => e !== null && typeof e === 'object');
+    }
+
+    // signed in permission level
+
+    static async updateCourse(courseId: string, data: string) {
+        if (!this.authenticate(null, courseId)) return this.createServerResponse(false, ['unauthenticated']);
+
+        const parsed = parseCMLText(data);
+        if (!parsed.result || parsed.errors.length) return this.createServerResponse(false, parsed.errors);
+
+        const attributes = parsed.result.courseNode.attributes;
+
+        const existingCourse = Server.data.courses.find(course => course.id === courseId);
+        if (existingCourse) {
+            existingCourse.data = data;
+            existingCourse.name = profanity.clean(attributes.name);
+            existingCourse.description = profanity.clean(attributes.description.slice(0, 200));
+            existingCourse.authorId = profanity.clean(attributes.authorId);
+        } else {
+            Server.data.courses.push({
+                id: courseId,
+                data: data,
+                name: profanity.clean(attributes.name),
+                description: profanity.clean(attributes.description.slice(0, 200)),
+                authorId: attributes.authorId,
+            });
+        }
+        await Server.save();
+
+        return this.createServerResponse(true);
+    }
+    static async deleteCourse(courseId: string) {
+        if (!this.authenticate(null, courseId)) return this.createServerResponse(false, ['unauthenticated']);
+
+        const existingCourseIndex = Server.data.courses.findIndex(course => course.id === courseId);
+        if (existingCourseIndex > -1) {
+            Server.data.courses.splice(existingCourseIndex, 1);
+            await Server.save();
+
+            return this.createServerResponse(true);
+        } else {
+            return this.createServerResponse(false);
+        }
     }
 }

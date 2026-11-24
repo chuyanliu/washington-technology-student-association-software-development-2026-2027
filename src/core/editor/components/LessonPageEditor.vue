@@ -1,5 +1,5 @@
 <template>
-    <div class="flex flex-col gap-5">
+    <div class="flex flex-col gap-5 editor-show-invisible-nodes">
         <v-btn v-if="page.frames.length === 0" variant="tonal">No frames yet.</v-btn>
         <VueDraggable v-else v-model="page.frames" class="flex flex-col gap-5" handle=".handle">
             <v-card v-for="(frame, index) in page.frames" :key="frame.internalId" variant="flat">
@@ -28,7 +28,6 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue';
 import { EditorLessonPageFrameType, type EditorLessonPage } from '../EditorCourse.ts';
 import QuizNodeEditor from './node-editors/QuizNodeEditor.vue';
 import AutumnWrapper from './AutumnWrapper.vue';

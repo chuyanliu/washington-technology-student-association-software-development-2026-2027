@@ -35,7 +35,7 @@ export function toIntermediate(node: Element | Node): ParsedIntermediateNode {
 
 const xmlSerializer = new XMLSerializer();
 
-export function fromIntermediate(node: StringifiableIntermediateNode): string {
+export function stringifyIntermediate(node: StringifiableIntermediateNode): string {
     if (node === null) return '';
 
     if (typeof node === 'string') return escapeText(node);
@@ -44,7 +44,7 @@ export function fromIntermediate(node: StringifiableIntermediateNode): string {
     const children = node.innerHTML ??
         (node.copyChildrenFromHTML ?
             Array.from((() => { const div = document.createElement('div'); div.innerHTML = node.copyChildrenFromHTML!; return div.childNodes })()).map((n) => xmlSerializer.serializeToString(n)).join('') :
-            (node.children ?? []).map(fromIntermediate).join(''));
+            (node.children ?? []).map(stringifyIntermediate).join(''));
 
     if (children.length === 0) return `<${node.tag}${attributes}/>`;
 

@@ -17,13 +17,16 @@ import App from './App.vue'
 import 'unfonts.css'
 import './styles/tailwind.css'
 import './styles/main.scss'
+import './styles/AutumnNoteOverride.css'
 
-import './styles/style.css'
+// Simulated Server
+import { Server } from './core/api/Server.ts'
+Server.load().then(() => {
+    // App Setup
+    document.title = 'Curio App';
 
-const app = createApp(App)
-
-registerPlugins(app)
-
-app.mount('#app')
-
-document.title = 'Curio App'
+    // App Init
+    const app = createApp(App)
+    registerPlugins(app)
+    app.mount('#app')
+});

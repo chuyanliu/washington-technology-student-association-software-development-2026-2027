@@ -4,12 +4,18 @@
   </template>
   <template v-else-if="currentCourse">
     <v-app-bar>
-      <v-app-bar-nav-icon icon="mdi-chevron-left" @click="$router.back()"></v-app-bar-nav-icon>
+      <v-app-bar-nav-icon class="left-1.5" icon="mdi-chevron-left" @click="$router.back()"></v-app-bar-nav-icon>
       <v-app-bar-title>
-        <span>Editing: {{ currentCourse.name ?? 'Untitled' }}</span>
-        <div class="flex flex-row gap-3 float-right pr-4">
-          <v-btn @click="__DEVELOPMENT_ONLY_downloadXML()" color="red" variant="flat">Download Course XML (**ONLY FOR DEVELOPMENT VERSION** YOU GUYS NEED TO USE THIS BUTTON OFTEN TO SAVE YOUR PROGRESS!)</v-btn>
-          <v-btn @click="actionPreview()" color="success" variant="flat">Preview</v-btn>
+        <div class="flex flex-row w-full gap-2">
+          <div class="flex items-center flex-1 overflow-hidden">
+            <div class="overflow-hidden w-full text-ellipsis">Editing: {{ currentCourse.name ?? 'Untitled' }}</div>
+          </div>
+          <div class="flex flex-1 flex-row justify-end gap-2 float-right pr-4">
+            <v-btn @click="actionUploadXML()" variant="tonal">Import</v-btn>
+            <v-btn @click="actionDownloadXML()" variant="tonal">Export</v-btn>
+            <v-btn @click="actionSave()" :color="unsavedChanges ? 'success' : ''" :variant="unsavedChanges ? 'flat' : 'tonal'">Save</v-btn>
+            <v-btn @click="actionPreview()" color="primary" variant="flat">Preview</v-btn>
+          </div>
         </div>
       </v-app-bar-title>
     </v-app-bar>
@@ -30,7 +36,7 @@
             <VueDraggable v-else v-model="currentCourse.lessons" class="flex flex-wrap flex-row gap-2.5">
               <v-btn v-for="lesson in currentCourse.lessons" :variant="editingLesson === lesson ? 'flat' : 'tonal'" color="primary" @click="editingLesson = lesson, editingPage = lesson.pages[0] ?? undefined">{{ lesson.name }}</v-btn>
             </VueDraggable>
-            <v-btn variant="tonal" color="success" @click="currentCourse.newLesson()">Add Lesson</v-btn>
+            <v-btn variant="tonal" color="" @click="currentCourse.newLesson()" icon="mdi-plus" density="comfortable"></v-btn>
           </div>
 
           <!-- EDITING LESSON CARD -->
@@ -42,7 +48,7 @@
                 density="comfortable"
                 color="red"
                 class="float-right"
-                @click="currentCourse.deleteLesson(editingLesson) && (editingLesson = undefined, editingPage = undefined)">Delete Lesson "{{ editingLesson.name }}"</v-btn>
+                @click="currentCourse.deleteLesson(editingLesson).then((yes) => yes && (editingLesson = undefined, editingPage = undefined))">Delete Lesson "{{ editingLesson.name }}"</v-btn>
             </v-card-title>
             <v-card-text class="flex flex-col gap-2.5">
               <v-text-field label="Lesson Name" v-model="editingLesson.name"></v-text-field>
@@ -53,7 +59,7 @@
             <VueDraggable v-else v-model="editingLesson.pages" class="flex flex-wrap flex-row gap-2.5">
               <v-btn v-for="page in editingLesson.pages" :variant="editingPage === page ? 'flat' : 'tonal'" color="primary" @click="editingPage = page">{{ page.name }}</v-btn>
             </VueDraggable>
-            <v-btn variant="tonal" color="success" @click="currentCourse.newPage(editingLesson)">Add Page</v-btn>
+            <v-btn variant="tonal" color="" @click="currentCourse.newPage(editingLesson)" icon="mdi-plus" density="comfortable"></v-btn>
           </div>
 
           <!-- EDITING PAGE CARD -->
@@ -65,7 +71,7 @@
                 density="comfortable"
                 color="red"
                 class="float-right"
-                @click="currentCourse.deletePage(editingLesson, editingPage) && (editingPage = undefined)">Delete Page "{{ editingPage.name }}"</v-btn>
+                @click="currentCourse.deletePage(editingLesson, editingPage).then((yes) => yes && (editingPage = undefined))">Delete Page "{{ editingPage.name }}"</v-btn>
             </v-card-title>
             <v-card-text class="flex flex-col gap-2.5">
               <v-text-field label="Page Name" v-model="editingPage.name"></v-text-field>
@@ -79,10 +85,7 @@
       </Panel>
     </PanelGroup>
   </template>
-  <template v-else>
-    <v-btn variant="flat" color="success" @click="__DEVELOPMENT_ONLY_uploadXML()">LOAD COURSE XML</v-btn>
-    <v-btn variant="flat" color="success" @click="__DEVELOPMENT_ONLY_createCourse()">CREATE NEW COURSE</v-btn>
-  </template>
+  <template v-else>Unable to load the requested course for editing</template>
 </template>
 
 <script setup lang="ts">
@@ -97,20 +100,25 @@ import { downloadTextFile, uploadTextFile } from '@/core/utils/userFileIO.ts';
 import CourseRenderer from '@/core/player/components/CourseRenderer.vue';
 import { Server } from '@/core/api/Server.ts';
 import { usePopupStore } from '@/core/popup/stores/popup.ts';
-import { onBeforeRouteLeave, useRouter } from 'vue-router';
+import { onBeforeRouteLeave } from 'vue-router';
+import router from '@/router/index.ts';
 
-const props = defineProps<{ courseId: string }>();
+const props = defineProps<{ courseId?: string, create?: boolean }>();
 
 const popupStore = usePopupStore();
-const router = useRouter();
 const { mobile } = useDisplay();
 
 const unsavedChanges = ref<boolean>(false);
+const bypassCurrentCourseUpdates = ref<boolean>(false);
 
 const currentCourse = ref<EditorCourse>();
 const currentCourseSerialized = computed(() => currentCourse.value?.requestSerialize?.() ?? null);
 
 watch(() => currentCourse.value, () => {
+  if (bypassCurrentCourseUpdates.value) {
+    bypassCurrentCourseUpdates.value = false;
+    return;
+  }
   unsavedChanges.value = true;
 }, { deep: true, immediate: false });
 
@@ -122,22 +130,63 @@ const currentPreviewingCourseRenderer = ref<InstanceType<typeof CourseRenderer> 
 
 // ============================ Actions and helpers ============================
 
-async function loadCourse(xml: string) {
+async function loadCourse(xml: string, enforceCourseId?: string, enforceAuthorId?: string) {
   currentCourse.value = new EditorCourse();
-  currentCourse.value.parse(xml);
+  const parseSuccess = currentCourse.value.parse(xml);
+
+  // if overwriting current course, then make sure to apply the desired uuids
+  if (enforceCourseId) {
+    currentCourse.value.setId(enforceCourseId);
+  }
+  if (enforceAuthorId) {
+    currentCourse.value.authorId = enforceAuthorId;
+  }
+
   editingLesson.value = currentCourse.value.lessons[0];
   editingPage.value = editingLesson.value.pages[0];
 
-  // make sure that currentCourse is saturated before resetting unsavedChanges state
-  await nextTick();
-  unsavedChanges.value = false;
+  if (!parseSuccess) {
+    await popupStore.alert('Unable to parse the requested course data. Check console for more details.');
+    return;
+  }
 }
 
 async function canLeave() {
   if (!unsavedChanges.value) return true;
-  if (await popupStore.confirm('Leave WITHOUT saving changes?')) return true;
-  
+  if (await popupStore.confirmDanger('Leave WITHOUT saving changes?', 'Unsaved Changes')) return true;
+
   return false;
+}
+
+function actionUploadXML() {
+  uploadTextFile({ accept: '.cml' }).then(async (file) => {
+    if (!currentCourse.value) return;
+
+    if (file) {
+      if (unsavedChanges.value && (await popupStore.confirmDanger('Replace current course with uploaded file WITHOUT saving changes?', 'Unsaved Changes'))) return true;
+      loadCourse(file.text, currentCourse.value.getId(), currentCourse.value.authorId);
+    }
+  })
+}
+
+function actionDownloadXML() {
+  const value = currentCourseSerialized.value;
+  if (!value) return popupStore.alert('Unable to download course data.');
+
+  downloadTextFile(value, `CourseDataSave-${Date.now()}-${(currentCourse.value?.name ?? '').replace(/[^A-Za-z0-9]+/g, '_')}.cml`);
+}
+
+async function actionSave() {
+  const value = currentCourseSerialized.value;
+  if (!currentCourse.value || !value) return popupStore.alert('Unable to save course.');
+
+  const result = await Server.updateCourse(currentCourse.value.getId(), value);
+  if (result.errors) {
+    console.error('Error while saving course to server:', result.errors);
+    await popupStore.alert('Error while saving course to server. Check console for more details.');
+    return;
+  }
+  unsavedChanges.value = false;
 }
 
 async function actionPreview() {
@@ -155,43 +204,50 @@ async function actionPreview() {
   }
 }
 
-function __DEVELOPMENT_ONLY_uploadXML() {
-  uploadTextFile({
-    accept: 'text/xml'
-  }).then((file) => {
-    if (file) {
-      loadCourse(file.text);
-    }
-  })
-}
-function __DEVELOPMENT_ONLY_createCourse() {
-  const course = new EditorCourse();
-  course.newPage(course.newLesson()).addFrame(EditorLessonPageFrameType.Text);
-  loadCourse(course.requestSerialize());
-}
-function __DEVELOPMENT_ONLY_downloadXML() {
-  const value = currentCourseSerialized.value;
-  if (!value) return alert('NO COURSE IS ACTIVELY EDITING');
-
-  downloadTextFile(value, `CourseDataSave-${Date.now()}-${(currentCourse.value?.name ?? '').replace(/[^A-Za-z0-9]+/g, '_')}.xml`);
-}
-
 // ============================ Course data initializer ============================
 
-watch(() => props.courseId, async (courseId) => {
-  const text = (await Server.getCourse(courseId))?.data;
-  if (!text) return;
+let lastPendingNewCreation: string | null = null;
 
-  await loadCourse(text);
+watch(() => [props.courseId, props.create] as const, async ([courseId, create]) => {
+  console.log('watcher', courseId, create);
+  bypassCurrentCourseUpdates.value = true;
+  if (courseId) {
+    // reset state
+    currentCourse.value = undefined;
+
+    // if there was a rerouted create call, then use the newly
+    // generated course instead of calling server api for it.
+    const text = lastPendingNewCreation ?? (await Server.getCourse(courseId))?.data;
+    if (!text) return;
+
+    // reset the creation state
+    lastPendingNewCreation = null;
+
+    // finally load the desired course
+    await loadCourse(text);
+  } else if (create) {
+    // during create mode, a new course is created
+    const course = new EditorCourse();
+    // and a new lesson, page, and frame are added for a boilerplate
+    course.newPage(course.newLesson()).addFrame(EditorLessonPageFrameType.Text);
+    // and finally the serialized version is stored in the creation state.
+    lastPendingNewCreation = course.requestSerialize();
+
+    // change the url and trigger the creation state to populate
+    await router.replace(`/editor/${course.getId()}`);
+  }
+  bypassCurrentCourseUpdates.value = false;
 }, { immediate: true });
 
 // ============================ Data loss prevention ============================
 
 onBeforeRouteLeave(async () => {
+  // before leaving, check if the action is permitted
   return await canLeave();
 });
 
 function beforeUnload(e: BeforeUnloadEvent) {
+  // only stop close tab / nav away if unsaved changes exist
   if (!unsavedChanges.value) return;
 
   e.preventDefault();
@@ -199,10 +255,12 @@ function beforeUnload(e: BeforeUnloadEvent) {
 }
 
 onMounted(() => {
+  // add nav protection
   window.addEventListener('beforeunload', beforeUnload);
 });
 
 onUnmounted(() => {
+  // remove nav protection
   window.removeEventListener('beforeunload', beforeUnload);
 });
 </script>

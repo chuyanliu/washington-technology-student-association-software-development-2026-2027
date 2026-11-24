@@ -8,5 +8,11 @@
 </template>
 
 <script lang="ts" setup>
+import { onMounted } from 'vue';
 import PopupHost from './core/popup/PopupHost.vue';
+import { useUserStore } from './core/stores/user.ts';
+
+onMounted(() => {
+  useUserStore().loginDemo();
+})
 </script>

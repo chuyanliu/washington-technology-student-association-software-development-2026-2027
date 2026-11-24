@@ -40,14 +40,17 @@
 <script setup lang="ts">
 import { PMLNode } from '@/core/PMLNode.ts';
 import { encapsulateZod } from '@/core/utils/encapsulateZod.ts';
-import { fromIntermediate } from '@/core/utils/intermediateNode.ts';
+import { stringifyIntermediate } from '@/core/utils/intermediateNode.ts';
 import { parseXML } from '@/core/utils/parseXML.ts';
 import { v4 } from 'uuid';
 import { nextTick, onMounted, ref, watch } from 'vue';
 import { VueDraggable } from 'vue-draggable-plus';
 import AutumnWrapper from '../AutumnWrapper.vue';
+import { usePopupStore } from '@/core/popup/stores/popup.ts';
 
 const model = defineModel();
+
+const popupStore = usePopupStore();
 
 type QuizQuestion = {
     id: string,
@@ -70,7 +73,7 @@ const quiz = ref<QuizData>();
 function saveQuiz() {
     if (!initialized.value || !quiz.value || error.value) return;
 
-    const text = fromIntermediate({
+    const text = stringifyIntermediate({
         tag: 'Quiz',
         attributes: { id: quiz.value.id, shuffle: String(quiz.value.shuffle) },
         children: quiz.value.questions.map((question) => ({
@@ -85,9 +88,9 @@ function saveQuiz() {
                     tag: 'Answer',
                     attributes: { id: answer.id, correct: String(answer.correct) },
                     copyChildrenFromHTML: answer.text
-                })) as Parameters<typeof fromIntermediate>[0][])
+                })) as Parameters<typeof stringifyIntermediate>[0][])
             ]
-        })) as Parameters<typeof fromIntermediate>[0][]
+        })) as Parameters<typeof stringifyIntermediate>[0][]
     });
 
     model.value = text;
@@ -110,8 +113,8 @@ function newQuestion() {
     }
     quiz.value!.questions.push(question);
 }
-function deleteQuestion(question: QuizQuestion) {
-    if (!confirm('Delete question? Cannot undo')) return;
+async function deleteQuestion(question: QuizQuestion) {
+    if (!await popupStore.confirmDanger('Delete question? Cannot undo.')) return;
 
     const index = quiz.value!.questions.indexOf(question);
     if (index > -1) {
@@ -122,8 +125,8 @@ function deleteQuestion(question: QuizQuestion) {
 function newAnswer(question: QuizQuestion) {
     question.answers.push({ id: v4(), text: '', correct: false });
 }
-function deleteAnswer(question: QuizQuestion, answer: QuizQuestion['answers'][number]) {
-    if (!confirm('Delete answer? Cannot undo')) return;
+async function deleteAnswer(question: QuizQuestion, answer: QuizQuestion['answers'][number]) {
+    if (!await popupStore.confirmDanger('Delete answer? Cannot undo.')) return;
 
     const index = question.answers.indexOf(answer);
     if (index > -1) {

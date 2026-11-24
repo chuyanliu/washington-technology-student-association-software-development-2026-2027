@@ -4,7 +4,8 @@ import DOMPurify from 'dompurify';
 import { encapsulateZod } from "../utils/encapsulateZod.ts";
 import { PMLNode } from "../PMLNode.ts";
 import { PMLNodeRendererMap } from "./PMLNodeRendererMap.ts";
-import { toIntermediate, type StringifiableIntermediateNode, type ParsedIntermediateNode } from "../utils/intermediateNode.ts";
+import { toIntermediate, type ParsedIntermediateNode } from "../utils/intermediateNode.ts";
+import { Filter } from "bad-words";
 
 export function makePMLChildRenderer(pmlNode?: RawMLNode) {
     return defineComponent({
@@ -27,8 +28,10 @@ export function makePMLTextRenderer(pmlNode?: RawMLNode) {
             }
         }
     });
-    
+
 }
+
+const profanity = new Filter();
 
 function renderForTextFrame(child: ParsedIntermediateNode): VNode | string | null {
     if (!child) return null;
@@ -43,13 +46,23 @@ function renderForTextFrame(child: ParsedIntermediateNode): VNode | string | nul
             ] as (keyof HTMLElementTagNameMap)[]),
             ALLOWED_ATTR: [
                 'class', 'id', 'title', 'href', 'src', 'alt', 'width', 'height'
-            ]
-        }) as Element).firstElementChild;
+            ],
+            ALLOWED_URI_REGEXP: /^data:image\/(?:png|jpeg|gif|webp);base64,/i
+        }) as HTMLBodyElement);
 
-        if (!clean) return null;
+        const root = clean.firstElementChild;
 
-        return h(clean.tagName, {
-            innerHTML: clean.innerHTML
+        if (!root) return null;
+
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        let current: Node | null = null;
+        while ((current = walker.nextNode())) {
+            current.nodeValue = profanity.clean(current.nodeValue ?? '');
+        }
+
+        // console.log('raw', child.raw, 'cleaned', clean);
+        return h(root.tagName, {
+            innerHTML: root.innerHTML
         });
     }
     return null;
@@ -85,7 +98,7 @@ function renderMLNode(mlNode?: RawMLNode): (VNode | string | null)[] {
 
     const result = parsed.result;
     if (!result || parsed.errors.length) {
-        console.error('errors while rendering PML nodes', parsed.errors);
+        console.error('errors while parsing PML nodes', parsed.errors);
         return [];
     }
 
@@ -93,6 +106,7 @@ function renderMLNode(mlNode?: RawMLNode): (VNode | string | null)[] {
 
     const finalChildren: (VNode | string | null)[] = [];
     for (const child of result.children) {
+        console.log('rendering', child);
         if (!child || typeof child !== 'object' || !child.children) continue;
 
         if (child.tag === 'NodeFrame') {

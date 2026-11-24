@@ -2,8 +2,9 @@ import { v4 } from "uuid";
 import { ref, type Ref } from "vue";
 import type { CMLNode } from "../CMLNode.ts";
 import { useUserStore } from "../stores/user.ts";
-import { fromIntermediate } from "../utils/intermediateNode.ts";
+import { stringifyIntermediate } from "../utils/intermediateNode.ts";
 import { parseCMLText } from "../utils/parseCMLText.ts";
+import { usePopupStore } from "../popup/stores/popup.ts";
 
 class EditorNamedItem {
     private id: string;
@@ -66,15 +67,15 @@ export class EditorLessonPage extends EditorNamedItem {
     addFrame(type: EditorLessonPageFrameType) {
         switch (type) {
             case EditorLessonPageFrameType.Node:
-                this.frames.push(new EditorLessonPageFrame(EditorLessonPageFrameType.Node, fromIntermediate({ tag: 'Quiz', attributes: { id: v4() } })));
+                this.frames.push(new EditorLessonPageFrame(EditorLessonPageFrameType.Node, stringifyIntermediate({ tag: 'Quiz', attributes: { id: v4() } })));
                 break;
             case EditorLessonPageFrameType.Text:
                 this.frames.push(new EditorLessonPageFrame(EditorLessonPageFrameType.Text, ''));
                 break;
         }
     }
-    deleteFrame(frame: EditorLessonPageFrame) {
-        if (!confirm(`Are you sure you want to delete Frame@${frame.internalId} (Type:${frame.getType()})? You CANNOT undo this action!`)) return false;
+    async deleteFrame(frame: EditorLessonPageFrame) {
+        if (!await usePopupStore().confirmDanger(`Are you sure you want to delete Frame@${frame.internalId} (Type:${frame.getType()})? You CANNOT undo this action!`)) return false;
 
         const index = this.frames.indexOf(frame);
         if (index > -1) {
@@ -89,7 +90,7 @@ export class EditorLessonPage extends EditorNamedItem {
             // since frame.data is a ref, calling .data.value if the frame itself is ref-wrapped will result in undefined 
             const value = frame.data.value ?? frame.data as any;
 
-            content.push(fromIntermediate(frame.getType() === EditorLessonPageFrameType.Node ? {
+            content.push(stringifyIntermediate(frame.getType() === EditorLessonPageFrameType.Node ? {
                 tag: 'NodeFrame',
                 innerHTML: value,
             } : {
@@ -121,14 +122,17 @@ export class EditorCourse extends EditorNamedItem {
     constructor() {
         super(v4(), 'Untitled Course');
         this.description = '';
-        this.authorId = useUserStore().user?.uuid ?? 'unknown';
+        this.authorId = useUserStore().user?.id ?? 'unknown';
         this.lessons = [];
     }
     parse(xml: string) {
         const parsed = parseCMLText(xml);
 
         const parsedResult = parsed.result;
-        if (!parsedResult || parsed.errors.length) return console.error('unable to parse lesson', parsed.errors);
+        if (!parsedResult || parsed.errors.length) {
+            console.error('unable to parse lesson', parsed.errors); 
+            return false;
+        }
 
         this.setId(parsedResult.courseNode.attributes.id);
         this.name = parsedResult.courseNode.attributes.name;
@@ -150,6 +154,7 @@ export class EditorCourse extends EditorNamedItem {
             );
             this.lessons.push(lesson);
         }
+        return true;
     }
     newLesson() {
         const lesson = new EditorLesson(v4(), decideNextName('New Lesson', this.lessons), []);
@@ -159,8 +164,8 @@ export class EditorCourse extends EditorNamedItem {
     newPage(lesson: EditorLesson) {
         return lesson.newPage();
     }
-    deleteLesson(lesson: EditorLesson): boolean {
-        if (!confirm(`Are you sure you want to delete "${lesson.name}"? You CANNOT undo this action!`)) return false;
+    async deleteLesson(lesson: EditorLesson): Promise<boolean> {
+        if (!await usePopupStore().confirmDanger(`Are you sure you want to delete "${lesson.name}"? You CANNOT undo this action!`)) return false;
 
         const index = this.lessons.indexOf(lesson);
         if (index > -1) {
@@ -168,8 +173,8 @@ export class EditorCourse extends EditorNamedItem {
         }
         return true;
     }
-    deletePage(lesson: EditorLesson, page: EditorLessonPage): boolean {
-        if (!confirm(`Are you sure you want to delete "${page.name}" on lesson "${lesson.name}"? You CANNOT undo this action!`)) return false;
+    async deletePage(lesson: EditorLesson, page: EditorLessonPage): Promise<boolean> {
+        if (!await usePopupStore().confirmDanger(`Are you sure you want to delete "${page.name}" on lesson "${lesson.name}"? You CANNOT undo this action!`)) return false;
 
         const index = lesson.pages.indexOf(page);
         if (index > -1) {
@@ -178,7 +183,7 @@ export class EditorCourse extends EditorNamedItem {
         return true;
     }
     requestSerialize() {
-        return fromIntermediate({
+        return stringifyIntermediate({
             tag: 'Course',
             attributes: {
                 id: this.getId(),
@@ -199,8 +204,8 @@ export class EditorCourse extends EditorNamedItem {
                         name: page.name,
                     },
                     innerHTML: page.requestContent()
-                })) as Parameters<typeof fromIntermediate>[0][]
-            })) as Parameters<typeof fromIntermediate>[0][]
+                })) as Parameters<typeof stringifyIntermediate>[0][]
+            })) as Parameters<typeof stringifyIntermediate>[0][]
         })
     }
 }
