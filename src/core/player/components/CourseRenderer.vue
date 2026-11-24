@@ -15,6 +15,7 @@
           </div>
           <div class=flex-1>
             <v-btn v-if="preview" icon="mdi-close" class="float-right" @click="emit('exit')"></v-btn>
+            <v-btn v-else icon="mdi-close" class="float-right" @click="$router.back()"></v-btn>
           </div>
         </div>
       </div>
@@ -50,8 +51,9 @@ import { CMLNode } from '../../CMLNode';
 import { usePlayerCourseStore } from '../stores/course.ts';
 import { usePlayerSessionStore } from '../stores/session.ts';
 import PageRenderer from './PageRenderer.vue';
+import { Server } from '@/core/api/Server.ts';
 
-const props = withDefaults(defineProps<{ xml: string, preview?: boolean }>(), { preview: false });
+const props = withDefaults(defineProps<{ uuid?: string, xml?: string, preview?: boolean }>(), { preview: false });
 const emit = defineEmits(['exit']);
 
 const { mobile } = useDisplay();
@@ -115,21 +117,23 @@ function saveCursorPosition() {
 
 function setCursorById(lessonId: string, pageId?: string) {
   const foundLessonIndex = lessonNodes.value?.findIndex?.(l => l.attributes.id === lessonId) ?? -1;
-  console.log('foundLessonIndex', foundLessonIndex, lessonId);
   if (foundLessonIndex > -1) {
     cursor.value[0] = foundLessonIndex;
+
     if (pageId) {
       const foundPageIndex = currentPageList.value?.findIndex?.(p => p.attributes.id === pageId) ?? -1;
-      console.log('foundPageIndex', foundPageIndex, pageId);
       cursor.value[1] = foundPageIndex;
     }
   }
 }
 
-watch(() => props.xml, (text) => {
+watch(() => [props.uuid, props.xml], async ([uuid, xml]) => {
   courseNode.value = undefined;
   lessonNodes.value = [];
   lessonNodeToPages.value = new WeakMap();
+
+  const text = uuid ? (await Server.getCourse(uuid))?.data : xml;
+  if (!text) return;
 
   const parsed = parseCMLText(text);
 

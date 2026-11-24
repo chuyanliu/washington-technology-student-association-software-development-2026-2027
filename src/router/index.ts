@@ -21,14 +21,17 @@ const router = createRouter({
     {
       path: '/player/:courseId',
       component: CoursePlayerPage,
+      props: true
     },
     {
       path: '/editor/:courseId',
       component: CourseEditorPage,
+      props: true
     },
     {
       path: '/user/:userId',
       component: UserPage,
+      props: true
     },
   ],
 })

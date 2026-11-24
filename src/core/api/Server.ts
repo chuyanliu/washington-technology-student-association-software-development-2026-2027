@@ -27,7 +27,7 @@ const tables: Tables = {
             username: 'jdoe',
             first: 'John',
             last: 'Doe',
-            courses: ['935945f1-a3c3-4363-8637-9d8948fa4db2']
+            courses: ['8ad49901-970f-4725-b55e-498a43e665e0', '8ad49901-970f-4725-b55e-498a43e665e1', '8ad49901-970f-4725-b55e-498a43e665e2']
         }
     ],
     courses: [

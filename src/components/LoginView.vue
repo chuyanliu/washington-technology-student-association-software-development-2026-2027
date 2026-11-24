@@ -7,7 +7,7 @@
 <script setup lang="ts">
 import { useUserStore } from '@/core/stores/user.ts';
 
-const emit = defineEmits(['close'])
+const emit = defineEmits(['close']);
 
 const userStore = useUserStore();
 </script>

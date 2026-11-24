@@ -19,7 +19,6 @@ export function makePMLChildRenderer(pmlNode?: RawMLNode) {
 }
 
 export function makePMLTextRenderer(pmlNode?: RawMLNode) {
-    console.log(pmlNode)
     return defineComponent({
         setup() {
             return () => {
@@ -79,8 +78,6 @@ function renderForNodeFrame(child: ParsedIntermediateNode): VNode | string | nul
 }
 
 function renderMLNode(mlNode?: RawMLNode): (VNode | string | null)[] {
-    console.log('try render', mlNode);
-
     if (!mlNode) return [];
     const parsed = encapsulateZod(() => {
         return toIntermediate(mlNode instanceof MLNode ? mlNode.getRawNode() : mlNode);
@@ -98,7 +95,6 @@ function renderMLNode(mlNode?: RawMLNode): (VNode | string | null)[] {
     for (const child of result.children) {
         if (!child || typeof child !== 'object' || !child.children) continue;
 
-        console.log('try render page content', child)
         if (child.tag === 'NodeFrame') {
             finalChildren.push(...Array.from(child.children).map(renderForNodeFrame));
         } else if (child.tag === 'TextFrame') {

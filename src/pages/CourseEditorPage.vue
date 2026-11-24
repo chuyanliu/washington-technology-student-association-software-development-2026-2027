@@ -4,7 +4,7 @@
   </template>
   <template v-else-if="currentCourse">
     <v-app-bar>
-      <v-app-bar-nav-icon icon="mdi-chevron-left"></v-app-bar-nav-icon>
+      <v-app-bar-nav-icon icon="mdi-chevron-left" @click="$router.back()"></v-app-bar-nav-icon>
       <v-app-bar-title>
         <span>Editing: {{ currentCourse.name ?? 'Untitled' }}</span>
         <div class="flex flex-row gap-3 float-right pr-4">
@@ -88,14 +88,21 @@
 <script setup lang="ts">
 import { EditorCourse, EditorLesson, EditorLessonPage, EditorLessonPageFrameType } from '@/core/editor/EditorCourse';
 import LessonPageEditor from '@/core/editor/components/LessonPageEditor.vue';
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useDisplay } from 'vuetify';
 // @ts-expect-error
 import { Panel, PanelGroup, PanelResizeHandle } from "vue-resizable-panels";
 import { VueDraggable } from 'vue-draggable-plus';
 import { downloadTextFile, uploadTextFile } from '@/core/utils/userFileIO.ts';
 import CourseRenderer from '@/core/player/components/CourseRenderer.vue';
+import { Server } from '@/core/api/Server.ts';
+import { usePopupStore } from '@/core/popup/stores/popup.ts';
+import { onBeforeRouteLeave, useRouter } from 'vue-router';
 
+const props = defineProps<{ courseId: string }>();
+
+const popupStore = usePopupStore();
+const router = useRouter();
 const { mobile } = useDisplay();
 
 const unsavedChanges = ref<boolean>(false);
@@ -103,18 +110,36 @@ const unsavedChanges = ref<boolean>(false);
 const currentCourse = ref<EditorCourse>();
 const currentCourseSerialized = computed(() => currentCourse.value?.requestSerialize?.() ?? null);
 
+watch(() => currentCourse.value, () => {
+  unsavedChanges.value = true;
+}, { deep: true, immediate: false });
+
 const editingLesson = ref<EditorLesson>();
 const editingPage = ref<EditorLessonPage>();
 
-function loadCourse(xml: string) {
+const currentPreviewingXML = ref<string | null>(null);
+const currentPreviewingCourseRenderer = ref<InstanceType<typeof CourseRenderer> | null>(null);
+
+// ============================ Actions and helpers ============================
+
+async function loadCourse(xml: string) {
   currentCourse.value = new EditorCourse();
   currentCourse.value.parse(xml);
   editingLesson.value = currentCourse.value.lessons[0];
   editingPage.value = editingLesson.value.pages[0];
+
+  // make sure that currentCourse is saturated before resetting unsavedChanges state
+  await nextTick();
+  unsavedChanges.value = false;
 }
 
-const currentPreviewingXML = ref<string | null>(null);
-const currentPreviewingCourseRenderer = ref<InstanceType<typeof CourseRenderer> | null>(null);
+async function canLeave() {
+  if (!unsavedChanges.value) return true;
+  if (await popupStore.confirm('Leave WITHOUT saving changes?')) return true;
+  
+  return false;
+}
+
 async function actionPreview() {
   currentPreviewingXML.value = currentCourseSerialized.value;
 
@@ -151,7 +176,34 @@ function __DEVELOPMENT_ONLY_downloadXML() {
   downloadTextFile(value, `CourseDataSave-${Date.now()}-${(currentCourse.value?.name ?? '').replace(/[^A-Za-z0-9]+/g, '_')}.xml`);
 }
 
+// ============================ Course data initializer ============================
+
+watch(() => props.courseId, async (courseId) => {
+  const text = (await Server.getCourse(courseId))?.data;
+  if (!text) return;
+
+  await loadCourse(text);
+}, { immediate: true });
+
+// ============================ Data loss prevention ============================
+
+onBeforeRouteLeave(async () => {
+  return await canLeave();
+});
+
+function beforeUnload(e: BeforeUnloadEvent) {
+  if (!unsavedChanges.value) return;
+
+  e.preventDefault();
+  e.returnValue = true;
+}
+
 onMounted(() => {
+  window.addEventListener('beforeunload', beforeUnload);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('beforeunload', beforeUnload);
 });
 </script>
 
