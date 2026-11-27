@@ -1,0 +1,113 @@
+@mixin p {
+    font-size: 1em;
+    margin: 0 0 1em;
+}
+
+.pageRenderer__wrapper,
+.an-editable {
+    $slateColor: #adadad2b;
+
+    font-size: 'Roboto', sans-serif;
+    overflow-wrap: break-word;
+
+    @for $i from 1 through 6 {
+        h#{$i} {
+            font-size: (2.5em - ($i - 1) * 0.25em);
+            font-weight: bold;
+
+            /* standardize autumnnote */
+            margin: 0;
+
+            margin-block-start: 0.75em;
+            margin-block-end: 0.5em;
+            line-height: 1;
+        }
+
+        p,
+        pre {
+            @include p;
+        }
+
+        pre,
+        code {
+            p {
+                margin: 0;
+            }
+        }
+
+        pre {
+            color: currentColor !important;
+            background-color: $slateColor !important;
+            padding: 1em 1.5em;
+            overflow-x: auto;
+            border-radius: 0.5em;
+            font-family: 'Fira Sans', 'Consolas', monospace;
+
+            code {
+                color: currentColor !important;
+            }
+        }
+
+        blockquote {
+            font-size: 1em !important;
+
+            color: inherit !important;
+            background: $slateColor !important;
+            border: 0;
+            border-radius: 0 6px 6px 0;
+            margin: 0.9em 0;
+            padding: 0.7em 1em 0.7em 2.25em !important;
+            font-style: italic;
+            position: relative;
+
+            overflow-wrap: inherit;
+
+            &::before {
+                content: "";
+                opacity: .5 !important;
+                background: currentColor !important;
+                border-radius: 3px;
+                width: 3px;
+                position: absolute;
+                inset: 0.35em auto 0.35em 0;
+            }
+
+            &::after {
+                content: "“";
+                z-index: 0;
+                color: currentColor !important;
+                opacity: 0.25 !important;
+                pointer-events: none;
+                -webkit-user-select: none;
+                user-select: none;
+                font: italic 700 2.6em/1 Georgia, Times New Roman, serif;
+                position: absolute;
+                top: 0 !important;
+                left: 0.2em !important;
+            }
+        }
+
+        ul,
+        ol {
+            display: block;
+            margin-block-start: 0;
+            margin-block-end: 1em;
+            padding-inline-start: 2em;
+            unicode-bidi: isolate;
+        }
+
+        ul {
+            list-style-type: disc;
+        }
+
+        ol {
+            list-style-type: decimal;
+        }
+
+        img {
+            max-width: 100%;
+            height: auto;
+            display: inline-block;
+        }
+    }
+}

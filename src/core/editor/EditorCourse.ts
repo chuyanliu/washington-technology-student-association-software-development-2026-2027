@@ -5,6 +5,7 @@ import { useUserStore } from "../stores/user.ts";
 import { stringifyIntermediate } from "../utils/intermediateNode.ts";
 import { parseCMLText } from "../utils/parseCMLText.ts";
 import { usePopupStore } from "../popup/stores/popup.ts";
+import { SerializedFrameTag } from "../player/PMLNodeRenderer.ts";
 
 class EditorNamedItem {
     private id: string;
@@ -49,14 +50,12 @@ export class EditorLessonPage extends EditorNamedItem {
         this.frames = [];
     }
     read(root: CMLNode<'Page'>) {
-
-        console.log('read', root);
         this.frames = [];
         for (const child of root.getRawNode().children) {
             let type: EditorLessonPageFrameType = EditorLessonPageFrameType.Null;
-            if (child.tagName === 'NodeFrame') {
+            if (child.tagName === SerializedFrameTag.NodeFrame) {
                 type = EditorLessonPageFrameType.Node;
-            } else if (child.tagName === 'TextFrame') {
+            } else if (child.tagName === SerializedFrameTag.TextFrame) {
                 type = EditorLessonPageFrameType.Text;
             }
             if (type !== EditorLessonPageFrameType.Null) {
@@ -85,16 +84,14 @@ export class EditorLessonPage extends EditorNamedItem {
     requestContent() {
         const content = [];
         for (const frame of this.frames) {
-            console.log(frame);
-
             // since frame.data is a ref, calling .data.value if the frame itself is ref-wrapped will result in undefined 
             const value = frame.data.value ?? frame.data as any;
 
             content.push(stringifyIntermediate(frame.getType() === EditorLessonPageFrameType.Node ? {
-                tag: 'NodeFrame',
+                tag: SerializedFrameTag.NodeFrame,
                 innerHTML: value,
             } : {
-                tag: 'TextFrame',
+                tag: SerializedFrameTag.TextFrame,
                 copyChildrenFromHTML: value
             }));
         }
@@ -130,7 +127,7 @@ export class EditorCourse extends EditorNamedItem {
 
         const parsedResult = parsed.result;
         if (!parsedResult || parsed.errors.length) {
-            console.error('unable to parse lesson', parsed.errors); 
+            console.error('unable to parse lesson', parsed.errors);
             return false;
         }
 

@@ -134,6 +134,11 @@ async function loadCourse(xml: string, enforceCourseId?: string, enforceAuthorId
   currentCourse.value = new EditorCourse();
   const parseSuccess = currentCourse.value.parse(xml);
 
+  if (!parseSuccess) {
+    // await popupStore.alert('Unable to parse the requested course data. Check console for more details.');
+    return;
+  }
+
   // if overwriting current course, then make sure to apply the desired uuids
   if (enforceCourseId) {
     currentCourse.value.setId(enforceCourseId);
@@ -144,11 +149,6 @@ async function loadCourse(xml: string, enforceCourseId?: string, enforceAuthorId
 
   editingLesson.value = currentCourse.value.lessons[0];
   editingPage.value = editingLesson.value.pages[0];
-
-  if (!parseSuccess) {
-    await popupStore.alert('Unable to parse the requested course data. Check console for more details.');
-    return;
-  }
 }
 
 async function canLeave() {
@@ -163,7 +163,7 @@ function actionUploadXML() {
     if (!currentCourse.value) return;
 
     if (file) {
-      if (unsavedChanges.value && (await popupStore.confirmDanger('Replace current course with uploaded file WITHOUT saving changes?', 'Unsaved Changes'))) return true;
+      if (unsavedChanges.value && (!await popupStore.confirmDanger('Replace current course with uploaded file WITHOUT saving changes?', 'Unsaved Changes'))) return true;
       loadCourse(file.text, currentCourse.value.getId(), currentCourse.value.authorId);
     }
   })
@@ -209,7 +209,6 @@ async function actionPreview() {
 let lastPendingNewCreation: string | null = null;
 
 watch(() => [props.courseId, props.create] as const, async ([courseId, create]) => {
-  console.log('watcher', courseId, create);
   bypassCurrentCourseUpdates.value = true;
   if (courseId) {
     // reset state

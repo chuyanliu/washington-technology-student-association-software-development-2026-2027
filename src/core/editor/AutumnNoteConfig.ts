@@ -83,6 +83,7 @@ export const autumnNoteOptions: AutumnNoteEditorProps['options'] = {
         [undoBtn, redoBtn],
     ],
     contextMenu: { items: contextMenuDefaultItems },
+    codeHighlight: false,
     bubbleToolbar: false,
     maxImageSize: MAX_IMG_SIZE
 }
@@ -92,6 +93,7 @@ export const autumnNoteMinOptions: AutumnNoteEditorProps['options'] = {
     toolbar: [],
     contextMenu: { items: contextMenuDefaultItems },
     bubbleToolbarItems: ['bold', 'italic', 'underline', 'strikethrough', 'link', 'foreColor', 'hiliteColor', 'removeFormat', 'inlineCode'],
+    codeHighlight: false,
     bubbleToolbar: true,
     maxImageSize: MAX_IMG_SIZE,
     height: undefined,
@@ -103,6 +105,9 @@ export const autumnNoteMinOptions: AutumnNoteEditorProps['options'] = {
 }
 
 // ===================== Ensure that AutumnNote does not clutter the document body with invisible elements =====================
+
+// retain node references across hmr using classes
+const AN_MATCHED_MODIFIED = 'an-matched-modified';
 
 const appliedAutumnNodes = new Set<Node>();
 function applyAutumnNoteNodeManager(node: HTMLElement) {
@@ -127,6 +132,7 @@ function applyAutumnNoteNodeManager(node: HTMLElement) {
 
     update(getComputedStyle(node).display);
     appliedAutumnNodes.add(node);
+    node.classList.add(AN_MATCHED_MODIFIED);
 }
 
 const observer = new MutationObserver((mutations) => {
@@ -135,8 +141,15 @@ const observer = new MutationObserver((mutations) => {
             if (node instanceof HTMLElement) {
                 if (!node.className.startsWith('an-')) continue;
 
-                if (!appliedAutumnNodes.has(node)) {
+                if (!appliedAutumnNodes.has(node) && !node.classList.contains(AN_MATCHED_MODIFIED)) {
                     applyAutumnNoteNodeManager(node);
+
+                    // REMOVE BROKEN ITEMS FROM IMAGE TOOLTIP
+                    if (node.classList.contains('an-image-tooltip')) {
+                        for (let i = 0; i < 5; i++) {
+                            node.children[1].remove();
+                        }
+                    }
                 }
             }
         }

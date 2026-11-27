@@ -7,6 +7,11 @@ import { PMLNodeRendererMap } from "./PMLNodeRendererMap.ts";
 import { toIntermediate, type ParsedIntermediateNode } from "../utils/intermediateNode.ts";
 import { Filter } from "bad-words";
 
+export enum SerializedFrameTag {
+    NodeFrame = 'NodeFrame',
+    TextFrame = 'TextFrame'
+}
+
 export function makePMLChildRenderer(pmlNode?: RawMLNode) {
     return defineComponent({
         setup() {
@@ -42,11 +47,17 @@ function renderForTextFrame(child: ParsedIntermediateNode): VNode | string | nul
         const clean = (DOMPurify.sanitize(child.raw.outerHTML, {
             RETURN_DOM: true,
             ALLOWED_TAGS: ([
-                'div', 'span', 'p', 'b', 'strong', 'i', 'u', 'em', 'ul', 'ol', 'li', 'a', 'img', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'tfoot'
+                'div', 'span',
+                'p', 'b', 'strong', 'i', 'u', 'em',
+                'ul', 'ol', 'li',
+                'a', 'img',
+                'br', 'hr',
+                'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+                'table', 'thead', 'tbody', 'tr', 'td', 'th', 'tfoot',
+                'code', 'pre',
+                'blockquote',
             ] as (keyof HTMLElementTagNameMap)[]),
-            ALLOWED_ATTR: [
-                'class', 'id', 'title', 'href', 'src', 'alt', 'width', 'height'
-            ],
+            ALLOWED_ATTR: ['class', 'title', 'href', 'src', 'alt', 'width', 'height', 'style'],
             ALLOWED_URI_REGEXP: /^data:image\/(?:png|jpeg|gif|webp);base64,/i
         }) as HTMLBodyElement);
 
@@ -60,10 +71,14 @@ function renderForTextFrame(child: ParsedIntermediateNode): VNode | string | nul
             current.nodeValue = profanity.clean(current.nodeValue ?? '');
         }
 
-        // console.log('raw', child.raw, 'cleaned', clean);
-        return h(root.tagName, {
-            innerHTML: root.innerHTML
-        });
+        // construct a VNode which has the exact same tag and styles as the cleaned DOM Node
+        return h(
+            root.tagName.toLowerCase(),
+            Object.fromEntries([
+                ...Array.from(root.attributes).map(attribute => [attribute.name, attribute.value]),
+                ['innerHTML', root.innerHTML]
+            ])
+        );
     }
     return null;
 }
@@ -106,13 +121,22 @@ function renderMLNode(mlNode?: RawMLNode): (VNode | string | null)[] {
 
     const finalChildren: (VNode | string | null)[] = [];
     for (const child of result.children) {
-        console.log('rendering', child);
         if (!child || typeof child !== 'object' || !child.children) continue;
 
-        if (child.tag === 'NodeFrame') {
+        if (child.tag === SerializedFrameTag.NodeFrame) {
             finalChildren.push(...Array.from(child.children).map(renderForNodeFrame));
-        } else if (child.tag === 'TextFrame') {
-            finalChildren.push(...Array.from(child.children).map(renderForTextFrame));
+        } else if (child.tag === SerializedFrameTag.TextFrame) {
+            const array = Array.from(child.children ?? []);
+
+            let lastText: string | null = null;
+            while (array.length && (!lastText || lastText.length === 0)) {
+                const last = array.at(-1);
+                lastText = typeof last === 'string' ? last : last?.raw?.textContent ?? '';
+                if (!lastText.length) {
+                    array.pop();
+                }
+            }
+            finalChildren.push(...array.map(renderForTextFrame));
         }
     }
 

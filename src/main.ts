@@ -17,7 +17,7 @@ import App from './App.vue'
 import 'unfonts.css'
 import './styles/tailwind.css'
 import './styles/main.scss'
-import './styles/AutumnNoteOverride.css'
+import './styles/custom/index.scss'
 
 // Simulated Server
 import { Server } from './core/api/Server.ts'

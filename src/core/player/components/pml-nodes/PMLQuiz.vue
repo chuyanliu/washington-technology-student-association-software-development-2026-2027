@@ -1,24 +1,37 @@
 <template>
-    <div class="pmlQuestion" v-for="{ question, prompt, answers } in (questions as RuntimeQuestion[])">
-        <div class="pmlQuestion__prompt">
-            <v-icon v-if="quizSubmitted" :icon="getQuestionCorrect(question as any) ? 'mdi-check' : 'mdi-close'" :color="getQuestionCorrect(question) ? 'green' : 'red'"></v-icon>
-            <component :is="prompt"></component>
+    <div class="my-[1em] flex flex-col gap-2">
+        <div class="pmlQuestion__container" v-for="({ question, prompt, answers }, index) in (questions as RuntimeQuestion[])">
+            <div class="mb-1">
+                <v-icon class="mr-1"
+                    v-if="quizSubmitTime"
+                    :icon="getQuestionCorrect(question as any) ? 'mdi-check' : 'mdi-close'"
+                    :color="getQuestionCorrect(question) ? 'green' : 'red'"></v-icon>
+                <span>{{ index + 1 }}. </span>
+                <component :is="prompt"></component>
+            </div>
+            <div v-if="question.attributes.type === 'mcq'">
+                <v-radio-group v-model="courseStoreData.quizData[getQuestionKey(question)]">
+                    <div class="flex flex-col gap-1">
+                        <v-radio v-for="([answer, answerRender], index) in answers"
+                            :value="answer.attributes.id" density="compact"
+                            :color="getAnswerColor(question, answer)"
+                            :base-color="getAnswerColor(question, answer)"
+                            :readonly="quizSubmitTime > 0">
+                            <template #label>
+                                <span class="ml-1">
+                                    {{ `${String.fromCharCode(index + 65)}. ` }}<component :is="answerRender"></component>
+                                </span>
+                            </template>
+                        </v-radio>
+                    </div>
+                </v-radio-group>
+            </div>
         </div>
-        <div class="pmlQuestion__answers" v-if="question.attributes.type === 'mcq'">
-            <v-radio-group v-model="courseStoreData.quizData[getQuestionKey(question)]">
-                <v-radio v-for="([answer, answerRender], index) in answers"
-                    :value="answer.attributes.id" density="comfortable"
-                    :color="getAnswerColor(question, answer)"
-                    :base-color="getAnswerColor(question, answer)"
-                    :readonly="quizSubmitted">
-                    <template #label>
-                        {{ `${String.fromCharCode(index + 65)}. ` }}<component :is="answerRender"></component>
-                    </template>
-                </v-radio>
-            </v-radio-group>
-        </div>
+        <v-btn color="blue" :disabled="quizSubmitTime > 0" @click="submit()" variant="tonal">
+            <template v-if="quizSubmitTime > 0">Submitted {{ dateTimeFormat.format(new Date(quizSubmitTime)) }}</template>
+            <template v-else>Submit</template>
+        </v-btn>
     </div>
-    <v-btn color="blue" :disabled="quizSubmitted" @click="submit()" variant="tonal">Submit</v-btn>
 </template>
 
 <script setup lang="ts">
@@ -34,6 +47,15 @@ import { makePMLTextRenderer } from '../../PMLNodeRenderer.ts';
 import { usePlayerCourseStore } from '../../stores/course.ts';
 import { usePlayerSessionStore } from '../../stores/session.ts';
 
+const dateTimeFormat = new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit'
+});
+
 const props = defineProps<{
     _node: PMLNode<'Quiz'>,
     attributes: z.infer<typeof PMLAttributeShapes.Quiz>
@@ -41,7 +63,6 @@ const props = defineProps<{
 
 const courseStore = usePlayerCourseStore();
 const sessionStore = usePlayerSessionStore();
-(window as any).session = sessionStore;
 
 const courseStoreData = computed(() => courseStore.getData());
 
@@ -54,9 +75,9 @@ type RuntimeQuestion = {
 
 // QUIZ PERSISTENCE ACCESS
 const quizId = computed(() => props._node.attributes.id);
-const quizSubmitted = computed(() => courseStore.quizIsSubmitted(quizId.value));
+const quizSubmitTime = computed(() => courseStore.quizSubmitTime(quizId.value));
 function getQuizSeed() {
-    return courseStoreData.value.quizSeed[quizId.value] ?? (courseStoreData.value.quizSeed[quizId.value] = Math.floor(Math.random() * 10000));
+    return courseStoreData.value.quizSeed[quizId.value] ?? (courseStoreData.value.quizSeed[quizId.value] = Math.floor(Math.random() * 1e6));
 }
 
 // QUESTION PERSISTENCE ACCESS
@@ -70,24 +91,31 @@ function getQuestionCorrect(question: PMLNode<'Question'>) {
 
     return questionData.correctAnswersId.includes(courseStoreData.value.quizData[getQuestionKey(question)]!);
 }
-function getQuestionSeed(question: PMLNode<'Question'>) {
-    const questionKey = getQuestionKey(question);
-    return courseStoreData.value.quizSeed[questionKey] ?? (courseStoreData.value.quizSeed[questionKey] = Math.floor(Math.random() * 10000));
-}
 
 // ANSWER PERSISTENCE ACCESS
 function getAnswerColor(question: PMLNode<'Question'>, answer: PMLNode<'Answer'>) {
-    return quizSubmitted.value && (answer.attributes.correct || courseStoreData.value.quizData[getQuestionKey(question)] === answer.attributes.id) ? (answer.attributes.correct ? 'green' : 'red') : '';
+    return quizSubmitTime.value > 0 && (answer.attributes.correct || courseStoreData.value.quizData[getQuestionKey(question)] === answer.attributes.id) ? (answer.attributes.correct ? 'green' : 'red') : '';
 }
 
 function submit() {
-    if (!quizSubmitted.value) {
+    if (quizSubmitTime.value === 0) {
         sessionStore.activeQuizzes.delete(props._node);
-        courseStore.submitQuiz(quizId.value);
+
+        let correct = 0;
+        for (const question of questions.value) {
+            if (question.correctAnswersId.includes(courseStoreData.value.quizData[getQuestionKey(question.question as any)]!)) {
+                correct++
+            }
+        }
+        const percent = correct / questions.value.length;
+
+        courseStore.submitQuiz(quizId.value, percent);
     }
 }
 
 onMounted(() => {
+    const mulberry = new Mulberry32(getQuizSeed());
+
     for (const child of props._node.getRawNode().children) {
         if (child.tagName !== 'Question') continue;
         encapsulateZod(() => {
@@ -114,7 +142,6 @@ onMounted(() => {
                 const questionNode = new PMLNode('Question', child);
 
                 if (questionNode.attributes.shuffle) {
-                    const mulberry = new Mulberry32(getQuestionSeed(questionNode));
                     shuffleArray(answers, () => mulberry.next());
                 }
                 questions.value.push({
@@ -128,11 +155,10 @@ onMounted(() => {
     }
 
     if (props._node.attributes.shuffle) {
-        const mulberry = new Mulberry32(getQuizSeed());
         shuffleArray(questions.value, () => mulberry.next());
     }
 
-    if (!quizSubmitted.value) {
+    if (!quizSubmitTime.value) {
         sessionStore.activeQuizzes.add(props._node);
     }
 });

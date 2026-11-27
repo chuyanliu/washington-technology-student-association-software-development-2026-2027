@@ -3,15 +3,17 @@
         @keydown.prevent="(e) => e.key === 'Enter' && (popupStore.closePop(popup, results[popup.id]))"
         class="absolute top-0 left-0 w-screen h-screen"
         :style="{ zIndex: (index + 100000) }">
-        <div class="absolute top-0 left-0 w-full h-full bg-black/25 backdrop-blur-sm" @click="popup.dismissable && popupStore.closePop(popup, popup.defaultValue)"></div>
-        <v-card class="absolute top-1/2 left-1/2 -translate-1/2 min-w-100 max-w-min w-full py-1.5 px-1">
-            <v-card-title>{{ popup.title }}</v-card-title>
-            <v-card-text class="flex flex-col gap-4">
-                <component v-if="popup.type === PopType.Component" :is="popup.message" @close="((data: any) => { popupStore.closePop(popup, data); })" v-bind="popup.componentProps"></component>
-                <div v-else>{{ popup.message }}</div>
-                <v-text-field v-if="popup.type === PopType.Prompt" v-model="results[popup.id]"></v-text-field>
-            </v-card-text>
-            <v-card-actions class="flex flex-row gap-2" v-if="popup.type !== PopType.Component">
+        <div class="absolute top-0 left-0 w-full h-full bg-[color-mix(in_srgb,rgb(var(--v-theme-background))_75%,transparent)] backdrop-blur-sm" @click="popup.dismissable && popupStore.closePop(popup, popup.defaultValue)"></div>
+        <v-card class="absolute top-1/2 left-1/2 -translate-1/2 min-w-100 max-w-min w-full">
+            <div class="py-1.5 px-1">
+                <v-card-title>{{ popup.title }}</v-card-title>
+                <v-card-text class="flex flex-col gap-4">
+                    <component v-if="popup.type === PopType.Component" :is="popup.message" @close="((data: any) => { popupStore.closePop(popup, data); })" v-bind="popup.componentProps"></component>
+                    <div v-else class="whitespace-pre-wrap">{{ popup.message }}</div>
+                    <v-text-field v-if="popup.type === PopType.Prompt" v-model="results[popup.id]"></v-text-field>
+                </v-card-text>
+            </div>
+            <v-card-actions class="flex flex-row gap-2 bg-[#88888818]" v-if="popup.type !== PopType.Component">
                 <div class="flex-1"></div>
                 <template v-if="popup.type === PopType.Confirm || popup.type === PopType.ConfirmDanger">
                     <v-btn @click="popupStore.closePop(popup, false)" variant="tonal" :color="popup.type === PopType.ConfirmDanger ? 'success' : 'red'">Cancel</v-btn>

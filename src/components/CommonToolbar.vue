@@ -1,8 +1,8 @@
 <template>
     <v-app-bar>
         <v-app-bar-title>
-            <div class="flex flex-row w-full">
-                <div class="flex items-center flex-1">CURIO APP</div>
+            <div class="flex flex-row">
+                <div class="ml-5 flex items-center flex-1">CURIO APP</div>
                 <div class="flex flex-row gap-2">
                     <template v-if="userStore.isLoggedIn()">
                         <v-btn class="right-3" variant="tonal" icon="mdi-plus" @click="clickNewCourse"></v-btn>
