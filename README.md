@@ -1,6 +1,10 @@
 # TSA Software Development 2026-27: Curio App
 
-<img title="" src="./src/assets/logo.svg" alt="Curio App Logo, designed by Chuyan Liu" width="300" data-align="center">
+<picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./github/logo_github_dark.png"/>
+    <source media="(prefers-color-scheme: light)" srcset="./github/logo_github_light.png"/>
+    <img src="./github/logo_github_dark.png" width="300">
+</picture>
 
 Hello, this is our submission for the Washington TSA Software Development High School challenge. We made Curio App, an interactive learning site where students experience both learning and teaching. Users may interact with lessons created by others or create their own lessons to share.
 
@@ -14,9 +18,9 @@ Note: This GitHub repository hosts a static website. That means there is no actu
 
 # Member Roles
 
-| Member | Role Details                                                       |
-| ------ | ------------------------------------------------------------------ |
+| Member | Role Details                                                            |
+| ------ | ----------------------------------------------------------------------- |
 | Chuyan | 1. System Plan/Design<br>2. UI Design <br>3. Vue TypeScript Programming |
-| Mohid  | 1. Leader<br>2. Create your own course<br>3. Advice consultant                    |
-| Younis | 1. UI Design<br>2 Create your own course<br>                   |
-| Ryan   | 1. Syllabus <br>2. Create your own course             |
+| Mohid  | 1. Leader<br>2. Create your own course<br>3. Advice consultant          |
+| Younis | 1. UI Design<br>2 Create your own course<br>                            |
+| Ryan   | 1. Syllabus <br>2. Create your own course                               |
