@@ -22,16 +22,18 @@ export const uploadImgBtn = {
         input.type = 'file';
         input.accept = 'image/png,image/jpeg,image/gif,image/webp';
 
+        // when the user selects a file, read it
         input.onchange = () => {
             const file = input.files?.[0];
             if (!file) return;
 
-            console.log(file.size);
+            // check if the file size is too large
             if (file.size > MAX_IMG_SIZE) {
                 usePopupStore().alert('Exceeds maximum file size 5 MB');
                 return;
             }
 
+            // otherwise read as base64 using browser api and insert
             const reader = new FileReader();
             reader.onload = () => {
                 context.invoke('editor.insertImage', reader.result, file.name);
@@ -108,8 +110,10 @@ export const autumnNoteMinOptions: AutumnNoteEditorProps['options'] = {
 
 // retain node references across hmr using classes
 const AN_MATCHED_MODIFIED = 'an-matched-modified';
-
+// set of all applied nodes (not retained over hmr)
 const appliedAutumnNodes = new Set<Node>();
+
+/** applies various changes to a node created by AutumnNote */
 function applyAutumnNoteNodeManager(node: HTMLElement) {
     function update(value: string) {
         if (value === 'none') {
@@ -130,7 +134,10 @@ function applyAutumnNoteNodeManager(node: HTMLElement) {
         }
     });
 
+    // apply initial display callback
     update(getComputedStyle(node).display);
+
+    // store applied state    
     appliedAutumnNodes.add(node);
     node.classList.add(AN_MATCHED_MODIFIED);
 }
@@ -139,8 +146,10 @@ const observer = new MutationObserver((mutations) => {
     for (const mutation of mutations) {
         for (const node of mutation.addedNodes) {
             if (node instanceof HTMLElement) {
+                // make sure it is a node from AutumnNote
                 if (!node.className.startsWith('an-')) continue;
 
+                // ensure that the node is not yet applied
                 if (!appliedAutumnNodes.has(node) && !node.classList.contains(AN_MATCHED_MODIFIED)) {
                     applyAutumnNoteNodeManager(node);
 

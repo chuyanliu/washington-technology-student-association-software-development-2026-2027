@@ -1,12 +1,19 @@
 import { Filter } from "bad-words";
 import { parseCMLText } from "../utils/parseCMLText.ts";
 
+export enum UserRole {
+    Standard,
+    Moderator,
+    Administrator,
+}
+
 export type TableUser = {
     id: string;
     username: string;
     first: string;
     last?: string;
-    courses: string[]
+    courses: string[],
+    role: UserRole,
 }
 
 export type TableCourse = {
@@ -30,10 +37,68 @@ const tablesDefault: Tables = {
             username: 'demoaccount',
             first: 'Demo',
             last: 'Account',
-            courses: []
+            courses: [],
+            role: UserRole.Standard
+        },
+        {
+            id: '16774b45-8948-4421-a6e2-1c9350844f00',
+            username: 'mohidlatif',
+            first: 'Mohid',
+            last: 'Latif',
+            courses: [],
+            role: UserRole.Standard
         }
     ],
     courses: []
+} as const;
+
+/** a small utility to add preloaded courses to the database */
+async function addInitialCourses() {
+    const usernameToCourseFile = {
+        mohid_latif: ['CourseDataSave-1796262070117-Pedigrees.cml']
+    };
+
+    for (const [internalIdentifier, courseFiles] of Object.entries(usernameToCourseFile)) {
+        for (const courseFile of courseFiles) {
+
+            // fetch data from static frontend
+            const result = await fetch(`/courses/${courseFile}`);
+            if (!result.ok) {
+                console.error(`[addInitialCourses] could not fetch course "${courseFile}" for user @${internalIdentifier}`);
+                continue;
+            }
+
+            // get text from result
+            const text = await result.text();
+
+            // parse using same parser as actual course player
+            const parsed = parseCMLText(text);
+            const parseResult = parsed.result;
+            if (!parseResult) {
+                console.error(`[addInitialCourses] could not parse course "${courseFile}" for user @${internalIdentifier}`);
+                continue;
+            }
+
+            // add to default tables courses
+            tablesDefault.courses.push({
+                id: parseResult.courseNode.attributes.id,
+                data: text,
+                name: parseResult.courseNode.attributes.name,
+                description: parseResult.courseNode.attributes.description,
+                authorId: parseResult.courseNode.attributes.authorId,
+            });
+
+            // find the user that the course was made by
+            const findUser = tablesDefault.users.find(e => e.id === parseResult.courseNode.attributes.authorId);
+            if (!findUser) {
+                console.error(`[addInitialCourses] could find user @${internalIdentifier}`);
+                continue;
+            }
+
+            // add the course to the user's profile
+            findUser.courses.push(parseResult.courseNode.attributes.id);
+        }
+    }
 }
 
 const profanity = new Filter();
@@ -91,14 +156,8 @@ export class Server {
         });
     }
 
+    /** loads course data from indexedDB. should only be called once at the start of the app */
     static async load() {
-        // const get = localStorage.getItem(this.dbName);
-        // if (get) {
-        //     this.data = JSON.parse(get);
-        // } else {
-        //     this.data = tablesDefault;
-        // }
-
         this.data = {} as any;
         for (const store of ['users', 'courses'] as const) {
             const db = await this.dbOpen();
@@ -110,20 +169,29 @@ export class Server {
                 r.onerror = () => reject(r.error);
             });
 
-            this.data[store] = result.length > 0 ? result : tablesDefault[store];
+            // this.data[store] = result.length > 0 ? result : tablesDefault[store];
+            if (result.length > 0) {
+                this.data[store] = result;
+            } else {
+                switch (store) {
+                    case 'courses':
+                        await addInitialCourses();
+                        break;
+                }
+
+                // @ts-expect-error
+                this.data[store] = tablesDefault[store];
+            }
         }
         await this.save();
     }
     private static async save() {
-        // localStorage.setItem(this.dbName, JSON.stringify(this.data, null, 0));
-
         const db = await this.dbOpen();
         return new Promise<void>((resolve, reject) => {
             const transaction = db.transaction(['users', 'courses'], 'readwrite');
 
             for (const storeName of ['users', 'courses'] as const) {
                 const store = transaction.objectStore(storeName);
-                // normally bad practice, but this is a small application
                 store.clear();
                 this.data[storeName].forEach(item => store.put(item));
             }
@@ -145,6 +213,8 @@ export class Server {
             }
         }
     }
+
+    /** checks whether or not the user has the valid permissions to perform this action */
     static authenticate(_requestedUserId?: string | null, _requestedCourseId?: string | null) {
         /**
          * if this were to really be implemented, i would check if the
@@ -155,21 +225,26 @@ export class Server {
 
     // no permission level
 
+    /** gets a user by the uuid */
     static async getUser(userId: string) {
         return Server.data.users.find((user) => user.id === userId) ?? null;
     }
+    /** gets a user's courses by the uuid */
     static async getUserCourses(userId: string) {
         return Server.data.courses.filter((course) => Server.data.users.find((user) => user.id === userId)?.courses?.includes?.(course.id)) ?? null;
     }
+    /** gets a course the uuid */
     static async getCourse(courseId: string) {
         return processCourse(Server.data.courses.find((course) => course.id === courseId)) ?? null;
     }
+    /** gets all of the courses in the database */
     static async getCourses() {
         return Server.data.courses.map(processCourse).filter(e => e !== null && typeof e === 'object');
     }
 
     // signed in permission level
 
+    /** edits or creates a course based on an uuid and the xml data */
     static async updateCourse(courseId: string, data: string) {
         if (!this.authenticate(null, courseId)) return this.createServerResponse(false, ['unauthenticated']);
 
@@ -192,11 +267,16 @@ export class Server {
                 description: profanity.clean(attributes.description.slice(0, 200)),
                 authorId: attributes.authorId,
             });
+            const findUser = Server.data.users.find((user) => user.id === attributes.authorId);
+            if (findUser) {
+                findUser.courses.push(courseId);
+            }
         }
         await Server.save();
 
         return this.createServerResponse(true);
     }
+    /** deletes a course based on the uuid */
     static async deleteCourse(courseId: string) {
         if (!this.authenticate(null, courseId)) return this.createServerResponse(false, ['unauthenticated']);
 

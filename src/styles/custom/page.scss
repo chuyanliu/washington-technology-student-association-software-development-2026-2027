@@ -109,5 +109,34 @@
             height: auto;
             display: inline-block;
         }
+
+        a {
+            color: inherit !important;
+            opacity: 0.5;
+        }
+
+        @media (prefers-color-scheme: light) {
+            a[href] {
+                color: hsl(210 100% 55% / 1) !important;
+                opacity: 1;
+            }
+        }
+
+        @media (prefers-color-scheme: dark) {
+            a[href] {
+                color: hsl(210 100% 70% / 1) !important;
+                opacity: 1;
+            }
+        }
+    }
+}
+
+.an-editable {
+    :first-child {
+        margin-top: 0;
+    }
+
+    :last-child {
+        margin-bottom: 0;
     }
 }

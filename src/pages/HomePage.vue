@@ -1,7 +1,7 @@
 <template>
     <CommonToolbar>
         <CourseListView :courses="homePageCourses"></CourseListView>
-        <v-btn variant="flat" color="red" @click="localStorage.clear()">CLEAR LOCAL STORAGE DATA</v-btn>
+        <!-- <v-btn variant="flat" color="red" @click="localStorage.clear()">CLEAR LOCAL STORAGE DATA</v-btn> -->
     </CommonToolbar>
 </template>
 
@@ -11,7 +11,7 @@ import CourseListView from '@/components/CourseListView.vue';
 import { Server } from '@/core/api/Server';
 import { onMounted, ref } from 'vue';
 
-const localStorage = window.localStorage;
+// const localStorage = window.localStorage;
 
 const homePageCourses = ref<NonNullable<Awaited<ReturnType<typeof Server.getCourses>>> | null>(null);
 

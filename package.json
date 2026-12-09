@@ -1,5 +1,5 @@
 {
-  "name": "washington-technology-student-association-software-development-2026-2027-2",
+  "name": "washington-technology-student-association-software-development-2026-2027",
   "private": true,
   "type": "module",
   "version": "0.0.0",
@@ -25,7 +25,6 @@
     "uuid": "^14.0.3",
     "vue": "^3.5.30",
     "vue-draggable-plus": "^0.6.1",
-    "vue-i18n": "^11.3.0",
     "vue-resizable-panels": "^0.0.1",
     "vue-router": "^5.0.3",
     "vuetify": "^4.0.2",

@@ -2,7 +2,7 @@
     <v-app-bar>
         <v-app-bar-title>
             <div class="flex flex-row">
-                <div class="ml-5 flex items-center flex-1">CURIO APP</div>
+                <Logo class="ml-5 flex items-center flex-1"></Logo>
                 <div class="flex flex-row gap-2">
                     <template v-if="userStore.isLoggedIn()">
                         <v-btn class="right-3" variant="tonal" icon="mdi-plus" @click="clickNewCourse"></v-btn>
@@ -20,10 +20,11 @@
 
 <script setup lang="ts">
 import { usePopupStore } from '@/core/popup/stores/popup.ts';
-import UserView from './UserView.vue';
 import { useUserStore } from '@/core/stores/user.ts';
-import LoginView from './LoginView.vue';
 import router from '@/router/index.ts';
+import LoginView from './LoginView.vue';
+import Logo from './Logo.vue';
+import UserView from './UserView.vue';
 
 const userStore = useUserStore();
 const popupStore = usePopupStore();

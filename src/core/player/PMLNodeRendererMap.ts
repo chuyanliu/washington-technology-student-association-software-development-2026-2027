@@ -1,6 +1,6 @@
-import PMLQuiz from "./components/pml-nodes/PMLQuiz.vue";
+import PMLQuizNode from "./components/pml-nodes/PMLQuizNode.vue";
 
 /** Defines all custom Page markup nodes */
 export const PMLNodeRendererMap = {
-    Quiz: PMLQuiz
+    Quiz: PMLQuizNode
 } as const;

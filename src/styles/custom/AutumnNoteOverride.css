@@ -15,10 +15,6 @@
     user-select: none;
 }
 
-.an-min .an-container {
-    min-width: 10em;
-}
-
 .an-min .an-container,
 .an-min .an-container .an-editable {
     width: 100% !important;

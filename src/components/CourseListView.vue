@@ -4,9 +4,14 @@
             <template v-if="courses.length > 0">
                 <v-card v-if="courses" v-for="course in courses" class="flex flex-col py-1.5 px-1" :density="isCompact ? 'compact' : 'default'">
                     <v-card-title class="text-wrap">{{ course.name }}</v-card-title>
-                    <v-card-subtitle>by {{ course.authorName }}</v-card-subtitle>
+                    <v-card-subtitle v-if="!isCompact" class="cursor-pointer" @click="popupStore.showComponent(UserView, 'User View', { uuid: course.authorId });">by {{ course.authorName }}</v-card-subtitle>
                     <v-card-text class="flex-1">{{ course.description }}</v-card-text>
-                    <v-card-actions>
+                    <v-card-actions class="overflow-x-auto">
+                        <v-btn variant="tonal" icon="mdi-comment-text-multiple" @click="popupStore.alert('This feature is not available yet. We will add this feature after in-house.')"></v-btn>
+                        <div @click="popupStore.alert('This feature is not available yet. We will add this feature after in-house.')">
+                            <v-rating density="compact" active-color="yellow" half-increments readonly :model-value="2.5"></v-rating>
+                        </div>
+                        <div>(50)</div>
                         <div class="flex-1"></div>
                         <v-btn variant="tonal" @click="actionPlayCourse(course)" color="success" icon="mdi-play"></v-btn>
                         <template v-if="course.authorId === userStore.user?.id">
@@ -15,6 +20,7 @@
                         </template>
                     </v-card-actions>
                 </v-card>
+                <v-card class="flex flex-row justify-center items-center py-1.5 px-1">That's all the courses...</v-card>
             </template>
             <template v-else>{{ isCompact ? 'Nothing to display.' : 'No courses to load. Try creating one!' }}</template>
         </template>
@@ -27,6 +33,7 @@ import { Server, type TableCourse } from '@/core/api/Server.ts';
 import { usePopupStore } from '@/core/popup/stores/popup.ts';
 import { useUserStore } from '@/core/stores/user.ts';
 import router from '@/router/index.ts';
+import UserView from './UserView.vue';
 
 const props = withDefaults(defineProps<{
     isCompact?: boolean,
